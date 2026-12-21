@@ -28,6 +28,9 @@ export default function BulletPreview({ sug, onKeep, onRetry, disabled }) {
           <Text style={s.after} maxFontSizeMultiplier={MAX_FONT_SCALE}>{isSummary ? it : `• ${it}`}</Text>
         </View>
       ))}
+      {Array.isArray(sug.improved) && sug.improved.length && !editing ? (
+        <Text style={s.improved} testID="coach-bullet-improved" maxFontSizeMultiplier={MAX_FONT_SCALE}>{`what i improved: ${sug.improved.slice(0, 3).join(" · ")}`}</Text>
+      ) : null}
       <View style={s.actions}>
         {editing ? (
           <>
@@ -62,6 +65,7 @@ const s = StyleSheet.create({
   before: { fontFamily: F.body, fontSize: 12, color: T.textMuted, textDecorationLine: "line-through" },
   after: { fontFamily: F.bodySemi, fontSize: 14.5, color: T.ink, lineHeight: 20 },
   input: { minHeight: 80, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: T.line, backgroundColor: T.paper, fontFamily: F.body, fontSize: 14, color: T.ink, textAlignVertical: "top" },
+  improved: { fontFamily: F.body, fontSize: 12.5, color: T.textMuted, lineHeight: 18, marginTop: 2 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   btn: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: T.line, backgroundColor: T.paper },
   btnPrimary: { backgroundColor: T.ink, borderColor: T.ink },

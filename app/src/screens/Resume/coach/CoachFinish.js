@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Button from "../../../ui/Button";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
 
-const PLURAL = { projects: ["project", "projects"], experience: ["role", "roles"], activities: ["activity", "activities"], education: ["education entry", "education entries"], skills: ["skills update", "skills updates"], certifications: ["certificate", "certificates"], awards: ["award", "awards"], languages: ["language", "languages"], summary: ["summary", "summaries"] };
+const PLURAL = { projects: ["project", "projects"], experience: ["role", "roles"], activities: ["activity", "activities"], education: ["education entry", "education entries"], skills: ["skills update", "skills updates"], certifications: ["certificate", "certificates"], awards: ["award", "awards"], languages: ["language", "languages"], summary: ["summary", "summaries"], lines: ["line", "lines"], volunteering: ["volunteering role", "volunteering roles"] };
 export const addedText = (a) => { const w = PLURAL[a.section] || [a.section, a.section]; return `${a.n} ${a.n === 1 ? w[0] : w[1]}`; };
 
 export default function CoachFinish({ finish, onDoNow, onPreview, onDownload, onLater }) {
@@ -42,6 +42,22 @@ export default function CoachFinish({ finish, onDoNow, onPreview, onDownload, on
           ))}
         </View>
       ) : null}
+      {Array.isArray(finish.worthAdding) && finish.worthAdding.length ? (
+        <View style={s.block} testID="coach-finish-worth">
+          <Text style={s.blockTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>worth adding</Text>
+          {finish.worthAdding.slice(0, 3).map((w) => (
+            <View key={w.key} style={s.nextRow}>
+              <View style={s.flex}>
+                <Text style={s.blockText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{w.label}</Text>
+                {w.why ? <Text style={s.why} maxFontSizeMultiplier={MAX_FONT_SCALE}>{w.why}</Text> : null}
+              </View>
+              <Pressable onPress={() => onDoNow && onDoNow({ key: w.key, text: w.label })} style={[s.doNow, s.addBtn]} accessibilityRole="button" accessibilityLabel={`add ${w.label}`} testID={`coach-finish-worth-${w.key}`}>
+                <Text style={s.addText} maxFontSizeMultiplier={MAX_FONT_SCALE}>add</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
       <View style={s.buttons}>
         <Button title="preview resume" variant="accent" onPress={onPreview} testID="coach-finish-preview" />
         <Button title="download PDF" variant="secondary" onPress={onDownload} testID="coach-finish-download" />
@@ -70,4 +86,7 @@ const s = StyleSheet.create({
   doNow: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 14, backgroundColor: T.ink },
   doNowText: { fontFamily: F.bodyBold, fontSize: 13, color: T.card },
   buttons: { gap: 10, marginTop: 4 },
+  why: { fontFamily: F.body, fontSize: 12.5, color: T.textMuted, lineHeight: 17, marginTop: 2 },
+  addBtn: { backgroundColor: T.yellowSoft },
+  addText: { fontFamily: F.bodyBold, fontSize: 13, color: T.ink },
 });

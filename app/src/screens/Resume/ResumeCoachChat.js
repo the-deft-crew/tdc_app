@@ -191,6 +191,7 @@ export default function ResumeCoachChat() {
     if (preset == null) setAnswer("");
     followLatest();
     const outgoing = { from: "me", text };
+    setTyping(false); // feat/coach-guide: the header (progress + tip card) comes back once the answer is sent
     setMsgs((messages) => [...messages, outgoing]);
     const saved = await run(() => chatSay(resumeId, text));
     if (saved) {
@@ -413,7 +414,7 @@ export default function ResumeCoachChat() {
                   left={<Ionicons name="chatbubble-outline" size={17} color={T.textMuted} style={s.answerIcon} />}
                   multiline
                   value={answer}
-                  onChangeText={setAnswer}
+                  onChangeText={(t) => { setAnswer(t); if (t) setTyping(true); }}
                   onFocus={() => { setTyping(true); followLatest(); }}
                   onBlur={() => setTyping(false)}
                   placeholder={issue ? "Reply about this item" : "Type your answer"}
@@ -466,6 +467,10 @@ export default function ResumeCoachChat() {
 // feat/coach-v3-ux: lighter bubbles, no speaker line (the side says who), the example in grey under the question
 function UxMessage({ m }) {
   const mine = m.from === "me";
+  // feat/coach-guide: a guide card ("how to write this"), an answer to the student's question, an inline tip
+  if (!mine && m.guide && typeof m.guide === "object") return <GuideCard g={m.guide} />;
+  if (!mine && m.answer && typeof m.answer === "object") return <AnswerBubble a={m.answer} />;
+  if (!mine && m.tip && typeof m.tip === "object") return <InlineTip t={m.tip} />;
   const [main, hint] = mine ? [m.text, ""] : splitHint(m.text);
   return (
     <View style={[s.messageRow, mine && s.myRow]} accessible accessibilityLabel={`${mine ? "you" : "coach"}: ${m.text}`}>
@@ -478,8 +483,67 @@ function UxMessage({ m }) {
   );
 }
 
+function GuideCard({ g }) {
+  return (
+    <View style={s.guide} testID="coach-guide-card" accessible accessibilityLabel={`${g.title}. what good looks like: ${g.good} weak example: ${g.weak}. strong example: ${g.strong}`}>
+      <Text style={s.guideTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{g.title}</Text>
+      {g.good ? <Text style={s.guideText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{g.good}</Text> : null}
+      {g.weak ? (
+        <View style={[s.guideEx, s.guideWeak]} testID="coach-guide-weak">
+          <Text style={s.guideExLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>✗ weak</Text>
+          <Text style={s.guideExText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{g.weak}</Text>
+        </View>
+      ) : null}
+      {g.strong ? (
+        <View style={[s.guideEx, s.guideStrong]} testID="coach-guide-strong">
+          <Text style={s.guideExLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>✓ strong</Text>
+          <Text style={s.guideExText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{g.strong}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+function AnswerBubble({ a }) {
+  return (
+    <View style={s.messageRow} testID="coach-answer" accessible accessibilityLabel={`coach: ${a.text}${a.example ? `. example: ${a.example}` : ""}`}>
+      <View style={s.uxDot} />
+      <View style={[s.uxMsg, s.uxTdc]}>
+        <Text style={s.uxText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{a.text}</Text>
+        {a.example ? (
+          <View style={s.answerEx}>
+            <Text style={s.guideExLabel} maxFontSizeMultiplier={MAX_FONT_SCALE}>example (not about you)</Text>
+            <Text style={s.guideExText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{a.example}</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+function InlineTip({ t }) {
+  return (
+    <View style={s.tipRow} testID="coach-inline-tip" accessible accessibilityLabel={`tip: ${t.text}${t.why ? `. ${t.why}` : ""}`}>
+      <Ionicons name="bulb-outline" size={15} color={T.ink} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.tipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`tip: ${t.text}`}</Text>
+        {t.why ? <Text style={s.uxHint} maxFontSizeMultiplier={MAX_FONT_SCALE}>{t.why}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   chatLayout: { flex: 1 },
+  guide: { alignSelf: "stretch", marginBottom: 12, padding: 12, borderRadius: 16, backgroundColor: T.card, borderWidth: 1, borderColor: T.line, gap: 6 },
+  guideTitle: { fontFamily: F.bodyBold, fontSize: 14, color: T.ink },
+  guideText: { fontFamily: F.body, fontSize: 14, color: T.ink, lineHeight: 20 },
+  guideEx: { padding: 9, borderRadius: 12, gap: 2 },
+  guideWeak: { backgroundColor: T.dangerBg },
+  guideStrong: { backgroundColor: T.successBg },
+  guideExLabel: { fontFamily: F.bodyBold, fontSize: 11.5, color: T.textMuted },
+  guideExText: { fontFamily: F.body, fontSize: 13.5, color: T.ink, lineHeight: 19 },
+  answerEx: { marginTop: 8, padding: 8, borderRadius: 10, backgroundColor: T.sand, gap: 2 },
+  tipRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, alignSelf: "stretch", marginBottom: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: T.yellowSoft },
+  tipText: { fontFamily: F.bodySemi, fontSize: 13.5, color: T.ink, lineHeight: 19 },
   transcript: { flex: 1, backgroundColor: T.sand, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.line },
   conversationActions: { flexDirection: "row", flexWrap: "wrap", gap: 6, justifyContent: "flex-end", paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 },
   body: { paddingHorizontal: 12, paddingVertical: 12 },

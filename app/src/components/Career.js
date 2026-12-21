@@ -1,6 +1,8 @@
 import LoadingRing from "../ui/LoadingRing";
 import { AuthContext } from "../context/AuthContext";
 import { useJobsDeviceCity } from "../services/jobsDeviceCity";
+// feat/jobs-near-me: the remembered place (city / all cities / near me), the phone's city and position (memory only)
+import { NEAR, NEAR_KM, REASON, CITY_CENTRES, loadChoice, saveChoice, wasAsked, markAsked, permissionStatus, askPermission, phonePlace, distanceLabel } from "../services/jobsLocation";
 import React, { useState, useEffect, useCallback, useRef, useContext } from "react";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -150,7 +152,10 @@ const CareerCard = React.memo(({ item, onPress, onLocationPress, hasApplied, isR
         >
           <Ionicons name="location-sharp" size={14} color={T.yellow} />
           <Text style={[styles.metaText, styles.metaTextLink]} numberOfLines={1}>
-            {item.citySlug ? item.citySlug[0].toUpperCase() + item.citySlug.slice(1) : item.locationType === "Remote" ? "Remote" : item.location}
+            {/* near me: "6 km · Karachi", or "~in Karachi" when only the job's city is known */}
+            {distanceLabel(item)
+              ? (item.distanceApprox ? distanceLabel(item) : [distanceLabel(item), item.citySlug ? item.citySlug[0].toUpperCase() + item.citySlug.slice(1) : ""].filter(Boolean).join(" · "))
+              : item.citySlug ? item.citySlug[0].toUpperCase() + item.citySlug.slice(1) : item.locationType === "Remote" ? "Remote" : item.location}
           </Text>
           <Ionicons name="open-outline" size={11} color={T.yellow} />
         </TouchableOpacity>
@@ -222,7 +227,7 @@ const CareerCard = React.memo(({ item, onPress, onLocationPress, hasApplied, isR
 
       <View style={styles.cardFooter}>
         <Text style={[styles.viewDetailsLabel, isExpired && { color: T.danger }]}>
-          {isExpired ? "Opportunity Expired" : hasApplied ? "✓ View Details" : isTDC && !isExternal ? "Apply Now" : "Apply on Company Site"}
+          {isExpired ? "Opportunity Expired" : hasApplied ? "✓ View Details" : isTDC && !isExternal ? "Apply Now" : "apply on company site"}
         </Text>
         <Ionicons
           name={isExpired ? "close-circle-outline" : hasApplied ? "eye-outline" : isTDC && !isExternal ? "arrow-forward-circle" : "open-outline"}
@@ -316,15 +321,78 @@ const Career = ({ navigation, route }) => {
   const { user, isGuest } = useContext(AuthContext) || {};
   const deviceCity = useJobsDeviceCity(isGuest ? null : (user?._id || user?.id));
   const [cities, setCities] = useState(QUICK_CITIES.slice(1));
-  const [manualCity, setManualCity] = useState(null);
   const [showCities, setShowCities] = useState(false);
   const [citySearch, setCitySearch] = useState("");
-  const supportedCity = (value) => cities.find((entry) => entry.value === String(value || "").trim().toLowerCase())?.value || "";
+  const supportedCity = (value) => {
+    const v = String(value || "").trim().toLowerCase();
+    return CITY_CENTRES[v] ? v : cities.find((entry) => entry.value === v)?.value || "";
+  };
   const unconfirmedKarachi = supportedCity(user?.city) === "karachi" && !user?.cityConfirmedAt
     && !(new Date(user?.createdAt).getTime() >= Date.parse("2026-11-24T14:20:54+05:00"));
   const profileCity = isGuest || unconfirmedKarachi ? "" : supportedCity(user?.city);
-  const city = manualCity ?? (supportedCity(deviceCity) || profileCity);
-  const cityLabel = cities.find((entry) => entry.value === city)?.label || "All cities";
+  // feat/jobs-near-me. The place: the student's remembered choice (a city, all cities "" or NEAR), else the city the
+  // phone is in, else the profile city, else all cities. The position stays in memory (services/jobsLocation.js).
+  const [choice, setChoice] = useState(undefined); // undefined while the remembered choice is read; null = never chosen
+  const [phone, setPhone] = useState({ pos: null, city: "" });
+  const [locStatus, setLocStatus] = useState("unknown"); // granted | denied | undetermined
+  const [locating, setLocating] = useState(false);
+  const [askCard, setAskCard] = useState(false); // first open: why we'd like the location, never blocking
+  const [remote, setRemote] = useState(false);
+  const [counts, setCounts] = useState(null); // { all, easyApply } for the tabs (hidden until the server sends them)
+  const autoCity = supportedCity(phone.city) || supportedCity(deviceCity) || profileCity;
+  const nearOn = choice === NEAR && !!phone.pos;
+  const nearOff = choice === NEAR && !phone.pos && !locating; // near me chosen, but no position (denied / no fix)
+  const city = choice === NEAR ? (nearOn ? "" : profileCity) : choice == null ? autoCity : supportedCity(choice);
+  const nearKey = nearOn ? `${phone.pos.lat},${phone.pos.lng}` : "";
+  // the first list waits for the remembered choice, and for the phone's place when it decides the list
+  const ready = choice !== undefined && !(locating && (choice == null || choice === NEAR));
+  const cityName = (value) => cities.find((entry) => entry.value === value)?.label || (value ? value[0].toUpperCase() + value.slice(1) : "");
+  const cityLabel = choice === NEAR && (nearOn || locating) ? (locating ? "finding you…" : `near me (${NEAR_KM} km)`) : cityName(city) || "All cities";
+
+  const locate = async () => {
+    setLocating(true);
+    const place = await phonePlace();
+    setPhone(place);
+    setLocating(false);
+    return !!place.pos;
+  };
+  // asked only from here: the first-open card's "allow", "near me", or "turn on location"
+  const turnOnLocation = async () => {
+    setAskCard(false);
+    markAsked();
+    const before = await permissionStatus();
+    const status = before === "granted" ? before : await askPermission();
+    setLocStatus(status);
+    if (status === "granted") return locate();
+    // refused before this tap too: the phone won't ask again, so its settings
+    if (before === "denied") { try { await Linking.openSettings(); } catch { /* nothing to open */ } }
+    return false;
+  };
+  const choose = (value) => {
+    Keyboard.dismiss();
+    setShowCities(false);
+    setChoice(value);
+    saveChoice(value);
+    if (value === NEAR && !phone.pos) turnOnLocation();
+  };
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const [saved, status, asked] = await Promise.all([loadChoice(), permissionStatus(), wasAsked()]);
+      if (!live) return;
+      setLocStatus(status);
+      if (status === "granted" && (saved == null || saved === NEAR)) setLocating(true);
+      else if (status === "undetermined" && !asked) setAskCard(true);
+      setChoice(saved);
+      if (status === "granted" && (saved == null || saved === NEAR)) {
+        const place = await phonePlace();
+        if (!live) return;
+        setPhone(place);
+        setLocating(false);
+      }
+    })();
+    return () => { live = false; };
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     axios.get(`${API_URL}/public/cities`, { signal: controller.signal }).then(({ data }) => {
@@ -390,9 +458,13 @@ const Career = ({ navigation, route }) => {
 
     try {
       let queryString = `page=${cleanPage}&limit=30&scope=${scope}`;
-      if (city) queryString += `&city=${encodeURIComponent(city)}`;
+      if (nearKey) queryString += `&near=${nearKey}`; // rounded to ~1 km on the phone and again on the server
+      else if (city) queryString += `&city=${encodeURIComponent(city)}`;
+      if (remote) queryString += `&remote=1`;
+      queryString += `&counts=1`; // the two tabs' counts
       if (search) queryString += `&search=${encodeURIComponent(search)}`;
-      if (filters.isTdc) queryString += `&isExternal=false`;
+      // easy apply tab: isExternal=false also on a server without easyApply
+      if (filters.isTdc) queryString += `&isExternal=false&easyApply=1`;
       Object.entries(filters).forEach(([key, value]) => {
         if (value && key !== "datePosted" && key !== "isTdc" && (key !== "type" || value !== "All")) {
           queryString += `&${key}=${encodeURIComponent(value)}`;
@@ -400,9 +472,7 @@ const Career = ({ navigation, route }) => {
       });
 
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const requestUrl = filters.isTdc
-        ? `${API_URL}/public/tdc?${queryString}`
-        : `${API_URL}/public/all?${queryString}`;
+      const requestUrl = `${API_URL}/public/all?${queryString}`; // both tabs (easy apply: isExternal=false)
       const response = await axios.get(requestUrl, { headers, timeout: 10000, signal: controller.signal });
       if (controller.signal.aborted) return;
       const data = response.data;
@@ -437,6 +507,10 @@ const Career = ({ navigation, route }) => {
 
       setPage(cleanPage);
       setTotalJobsCount(total);
+      if (cleanPage === 1) {
+        const c = data?.counts;
+        setCounts(c && Number.isFinite(c.all) && Number.isFinite(c.easyApply) ? { all: c.all, easyApply: c.easyApply } : null);
+      }
       setHasMore(cleanPage < (Number(data?.totalPages) || Math.ceil(total / 30)));
     } catch {
       if (controller.signal.aborted) return;
@@ -454,7 +528,7 @@ const Career = ({ navigation, route }) => {
         setRefreshing(false);
       }
     }
-  }, [city, filters, search, token]);
+  }, [city, nearKey, remote, filters, search, token]);
 
   const fetchMyApplications = async () => {
     if (!token) return;
@@ -467,6 +541,7 @@ const Career = ({ navigation, route }) => {
   };
 
   useEffect(() => {
+    if (!ready) return undefined; // the remembered place / the phone's place first: one list, not two
     setLoading(true);
     setPage(1);
     setJobs([]);
@@ -482,7 +557,7 @@ const Career = ({ navigation, route }) => {
       jobsRequest.current = null;
       active?.abort();
     };
-  }, [search, filters, fetchJobs]);
+  }, [search, filters, fetchJobs, ready]);
 
   useEffect(() => { if (token) fetchMyApplications(); }, [token]);
 
@@ -675,14 +750,37 @@ const Career = ({ navigation, route }) => {
         </View>
       </View>
 
+      {/* ===== TABS: all jobs | easy apply (counts from the server, hidden until it sends them) ===== */}
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {[["all", "all jobs", counts?.all], ["easy", "easy apply", counts?.easyApply]].map(([key, label, n]) => {
+          const on = (key === "easy") === !!filters.isTdc;
+          return (
+            <TouchableOpacity key={key} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              accessibilityLabel={typeof n === "number" ? `${label}, ${n} jobs` : label}
+              style={[styles.tab, on && styles.tabOn]}
+              onPress={() => { if (!on) setFilters((previous) => ({ ...previous, isTdc: key === "easy" })); }}>
+              {key === "easy" && <Ionicons name="flash-outline" size={15} color={on ? T.yellow : T.ink} />}
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} numberOfLines={1} style={[styles.tabText, on && styles.tabTextOn]}>
+                {label}{typeof n === "number" ? ` (${n})` : ""}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <View style={styles.browseRow}>
-        <Text accessibilityRole="header" style={styles.browseTitle}>{filters.isTdc ? "Easy apply" : "All jobs"}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`City, ${cityLabel}`}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Place, ${cityLabel}`}
           accessibilityState={{ expanded: showCities }} style={styles.cityTrigger}
           onPress={() => { Keyboard.dismiss(); setCitySearch(""); setShowCities((open) => !open); }}>
-          <Ionicons name="location-outline" size={17} color={T.ink} />
+          <Ionicons name={choice === NEAR ? "navigate-outline" : "location-outline"} size={17} color={T.ink} />
           <Text numberOfLines={1} style={styles.cityLabel}>{cityLabel}</Text>
           <Ionicons name={showCities ? "chevron-up" : "chevron-down"} size={16} color={T.textMuted} />
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="switch" accessibilityState={{ checked: remote }} accessibilityLabel="remote jobs"
+          style={[styles.remoteChip, remote && styles.remoteChipOn]} onPress={() => setRemote((on) => !on)}>
+          <Ionicons name="laptop-outline" size={15} color={T.ink} />
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.remoteChipText}>remote</Text>
+          {remote && <Ionicons name="checkmark" size={15} color={T.ink} />}
         </TouchableOpacity>
       </View>
       {showCities && (
@@ -692,17 +790,46 @@ const Career = ({ navigation, route }) => {
             <TextInput style={styles.searchInput} placeholder="Search cities" placeholderTextColor={T.textFaint}
               accessibilityLabel="Search cities" value={citySearch} onChangeText={setCitySearch} />
           </View>
-          <FlatList data={[QUICK_CITIES[0], ...cities].filter(({ label }) => label.toLowerCase().includes(citySearch.trim().toLowerCase()))}
-            keyExtractor={({ value }) => value} keyboardShouldPersistTaps="handled" style={styles.cityOptions}
+          <FlatList data={[{ value: NEAR, label: `near me (${NEAR_KM} km)` }, QUICK_CITIES[0], ...cities].filter(({ label }) => label.toLowerCase().includes(citySearch.trim().toLowerCase()))}
+            keyExtractor={({ value }) => value || "all"} keyboardShouldPersistTaps="handled" style={styles.cityOptions}
             ListEmptyComponent={<Text style={[styles.loadingText, { padding: 16 }]}>No matching cities</Text>}
-            renderItem={({ item }) => (
-              <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: city === item.value }}
-                style={[styles.cityOption, city === item.value && styles.cityOptionSelected]}
-                onPress={() => { Keyboard.dismiss(); setManualCity(item.value); setShowCities(false); }}>
-                <Text style={styles.cityLabel}>{item.label}</Text>
-                {city === item.value && <Ionicons name="checkmark" color={T.ink} size={19} />}
-              </TouchableOpacity>
-            )} />
+            renderItem={({ item }) => {
+              const selected = item.value === NEAR ? choice === NEAR : choice !== NEAR && city === item.value;
+              return (
+                <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected }}
+                  style={[styles.cityOption, selected && styles.cityOptionSelected]}
+                  onPress={() => choose(item.value)}>
+                  {item.value === NEAR && <Ionicons name="navigate-outline" color={T.ink} size={17} />}
+                  <Text style={[styles.cityLabel, { flex: 1 }]}>{item.label}</Text>
+                  {selected && <Ionicons name="checkmark" color={T.ink} size={19} />}
+                </TouchableOpacity>
+              );
+            }} />
+        </View>
+      )}
+      {/* first open: why we'd like the location; never blocks the list */}
+      {askCard && !showCities && (
+        <View style={styles.locNote} accessibilityLiveRegion="polite">
+          <Ionicons name="navigate-circle-outline" size={22} color={T.ink} />
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.locNoteText}>Use your location {REASON}?</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.locNoteBtn} onPress={turnOnLocation}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.locNoteBtnText}>allow</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="not now" hitSlop={8} onPress={() => { setAskCard(false); markAsked(); }}>
+            <Ionicons name="close" size={19} color={T.textMuted} />
+          </TouchableOpacity>
+        </View>
+      )}
+      {/* near me without a position: the profile city (or all cities) instead, and a way to turn location on */}
+      {nearOff && !showCities && (
+        <View style={styles.locNote} accessibilityLiveRegion="polite">
+          <Ionicons name="location-outline" size={20} color={T.ink} />
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.locNoteText}>
+            Location is off: showing {profileCity ? `jobs in ${cityName(profileCity)}` : "all cities"}.
+          </Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.locNoteBtn} onPress={turnOnLocation}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.locNoteBtnText}>turn on location</Text>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -752,18 +879,18 @@ const Career = ({ navigation, route }) => {
               <View>
                 {filteredData.length > 0 && (
               <View style={styles.listHeader}>
-                <Text style={styles.resultCount}>{totalJobsCount} jobs found</Text>
+                <Text style={styles.resultCount}>{totalJobsCount} jobs found{nearOn ? ` within ${NEAR_KM} km, nearest first` : ""}</Text>
                 {filters.datePosted !== "all" && <View style={styles.activeFilterBadge}><Text style={styles.activeFilterText}>{filters.datePosted === "24h" ? "Past 24h" : filters.datePosted === "week" ? "Past week" : "Past month"}</Text></View>}
               </View>
                 )}
               </View>
             )}
-            ListEmptyComponent={city && !hasMore ? (
+            ListEmptyComponent={(city || nearOn) && !hasMore ? (
               <View style={styles.topTabsWrapper}>
-                <Text style={styles.loadingText}>No matching jobs in {cities.find((entry) => entry.value === city)?.label}.</Text>
+                <Text style={styles.loadingText}>{nearOn ? `No matching jobs within ${NEAR_KM} km.` : `No matching jobs in ${cityName(city)}.`}</Text>
                 <View style={[styles.topTabsContainer, { marginTop: 10, flexWrap: "wrap" }]}>
-                  <TouchableOpacity style={styles.topTabChip} onPress={() => setManualCity("")}><Text style={styles.topTabChipText}>See all cities</Text></TouchableOpacity>
-                  <TouchableOpacity style={styles.topTabChip} onPress={() => { setManualCity(""); setFilters((previous) => ({ ...previous, locationType: "Remote" })); }}><Text style={styles.topTabChipText}>Browse remote jobs</Text></TouchableOpacity>
+                  <TouchableOpacity style={styles.topTabChip} onPress={() => choose("")}><Text style={styles.topTabChipText}>See all cities</Text></TouchableOpacity>
+                  {!remote && <TouchableOpacity style={styles.topTabChip} onPress={() => setRemote(true)}><Text style={styles.topTabChipText}>Add remote jobs</Text></TouchableOpacity>}
                 </View>
               </View>
             ) : <View style={styles.emptyState}><MaterialCommunityIcons name="briefcase-search-outline" size={46} color={T.textFaint} /><Text style={styles.emptyStateText}>No jobs found</Text></View>}
@@ -842,7 +969,20 @@ const styles = StyleSheet.create({
   applicationsButton: { backgroundColor: T.yellow, borderColor: T.yellow },
   browseRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginHorizontal: 16, marginTop: 12 },
   browseTitle: { flex: 1, fontSize: 21, fontFamily: F.heading, color: T.ink },
-  cityTrigger: { flexDirection: "row", alignItems: "center", gap: 7, maxWidth: "58%", minHeight: 44, borderRadius: 15, paddingHorizontal: 12, backgroundColor: T.yellowSoft, borderWidth: 1, borderColor: T.line },
+  cityTrigger: { flex: 1, flexDirection: "row", alignItems: "center", gap: 7, minHeight: 44, borderRadius: 15, paddingHorizontal: 12, backgroundColor: T.yellowSoft, borderWidth: 1, borderColor: T.line },
+  // feat/jobs-near-me: tabs, remote chip, location notes
+  tabs: { flexDirection: "row", gap: 6, marginHorizontal: 16, marginTop: 10, padding: 4, borderRadius: 16, backgroundColor: T.sand },
+  tab: { flex: 1, minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 12, paddingHorizontal: 8 },
+  tabOn: { backgroundColor: T.ink },
+  tabText: { flexShrink: 1, fontSize: 14, fontFamily: F.bodySemi, color: T.ink },
+  tabTextOn: { color: T.white },
+  remoteChip: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, borderRadius: 15, paddingHorizontal: 12, backgroundColor: T.card, borderWidth: 1, borderColor: T.line },
+  remoteChipOn: { backgroundColor: T.yellowSoft, borderColor: T.yellow, borderWidth: 1.5 },
+  remoteChipText: { fontSize: 14, fontFamily: F.bodySemi, color: T.ink },
+  locNote: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginTop: 8, padding: 10, borderRadius: 14, backgroundColor: T.card, borderWidth: 1, borderColor: T.line },
+  locNoteText: { flex: 1, fontSize: 13, fontFamily: F.body, color: T.ink },
+  locNoteBtn: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12, borderRadius: 11, backgroundColor: T.yellow },
+  locNoteBtnText: { fontSize: 13, fontFamily: F.bodyBold, color: T.ink },
   cityLabel: { flexShrink: 1, fontSize: 14, fontFamily: F.bodySemi, color: T.ink },
   cityDropdown: { marginHorizontal: 16, marginTop: 8, backgroundColor: T.card, borderRadius: 17, borderWidth: 1, borderColor: T.line, padding: 8 },
   citySearch: { flexDirection: "row", alignItems: "center", backgroundColor: T.sand, borderRadius: 11, minHeight: 42, paddingHorizontal: 10, marginBottom: 5 },

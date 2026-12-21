@@ -1,7 +1,8 @@
 // app/src/screens/Career/JobApplicationForm.js
 // Apply for one job (route "JobApplicationForm", params { jobId, job }; "ApplicationForm" is the scholarship form).
-// The fields and checks the jobs list's apply form had: full name, email, phone and cover letter required, a resume
-// required. The resume: a file (PDF / DOC / DOCX, 10 MB max) or, when Resume Studio is on and has an approved
+// One "review & apply" screen (feat/jobs-near-me): name, email and phone filled from the profile, "my tdc resume"
+// chosen when the student has one, the cover letter optional, the other details folded under "more details". Full
+// name, email, phone and a resume required. The resume: a file (PDF / DOC / DOCX, 10 MB max) or, when Resume Studio is on and has an approved
 // version tailored for this job, that version (sent with the application once the server has it). Jobs have no
 // custom questions, so there are none to show.
 // P3d (resumeV2): or "my tdc resume": the app makes the PDF in the student's template and sends it as the file, with
@@ -33,7 +34,8 @@ import { resumeName } from "../../utils/resumeRules";
 import MissingBlock, { blockFor } from "../Resume/missing/MissingBlock";
 import { funnel } from "../../analytics/funnel";
 
-export const REQUIRED = { fullName: "Full name", email: "Email", phone: "Phone", coverLetter: "Cover letter" };
+export const REQUIRED = { fullName: "Full name", email: "Email", phone: "Phone" }; // cover letter: optional (feat/jobs-near-me)
+const MORE_FIELDS = ["address", "city", "country", "currentCompany", "currentPosition", "yearsOfExperience", "expectedSalary", "noticePeriod", "linkedInUrl"];
 export const EMPTY_FORM = {
   fullName: "", email: "", phone: "", address: "", city: "", country: "",
   coverLetter: "", portfolioUrl: "", linkedInUrl: "", githubUrl: "",
@@ -66,7 +68,7 @@ export default function JobApplicationForm({ navigation, route }) {
   const job = route?.params?.job || {};
   const insets = useSafeAreaInsets();
   const { user } = useContext(AuthContext) || {};
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, fullName: user?.name || "", email: user?.email || "" }));
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, fullName: user?.name || "", email: user?.email || "", phone: user?.phone || "" }));
   const [errors, setErrors] = useState({});
   const [tailored, setTailored] = useState(null); // an approved Resume Studio version for this job
   // P3d (resumeV2): the student's own tdc resumes, sent as a PDF in their template
@@ -75,6 +77,15 @@ export default function JobApplicationForm({ navigation, route }) {
   const { resumes: myResumes = [] } = useContext(ResumeContext) || {};
   const tdcResumes = v2 ? (Array.isArray(myResumes) ? myResumes : []).filter((r) => r && r._id) : [];
   const [resume, setResume] = useState({ kind: "file", file: null });
+  const picked = useRef(false); // the student chose a resume: the defaults below no longer change it
+  const [more, setMore] = useState(false); // "more details (optional)"
+  // "my tdc resume" by default (the primary one), once the resumes are loaded; a version tailored for this job wins
+  const defaultTdc = (tdcResumes.find((r) => r.isPrimary) || tdcResumes[0])?._id || null;
+  useEffect(() => {
+    if (picked.current || !defaultTdc) return;
+    setResume((current) => (current.kind === "file" && !current.file ? { kind: "tdc", resumeId: defaultTdc } : current));
+  }, [defaultTdc]);
+  const choose = (next) => { picked.current = true; setResume(next); setErrors((e) => { const n = { ...e }; delete n.resume; return n; }); };
   const [missingBlock, setMissingBlock] = useState(null);
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -89,7 +100,7 @@ export default function JobApplicationForm({ navigation, route }) {
       .then((on) => (on ? studioApi.versions() : []))
       .then((versions) => {
         const v = (versions || []).find((x) => x.target?.kind === "tdc_job" && String(x.target.jobId) === jobId);
-        if (live && v) { setTailored(v); setResume({ kind: "tailored", version: v }); }
+        if (live && v) { setTailored(v); if (!picked.current) setResume({ kind: "tailored", version: v }); }
       })
       .catch(() => {});
     return () => { live = false; };
@@ -113,6 +124,7 @@ export default function JobApplicationForm({ navigation, route }) {
       const ext = String(file.name || "").split(".").pop().toLowerCase();
       if (!["pdf", "doc", "docx"].includes(ext)) { setErrors((e) => ({ ...e, resume: "Only PDF, DOC or DOCX files" })); return; }
       if (file.size && file.size > MAX_FILE) { setErrors((e) => ({ ...e, resume: "The file is over 10 MB" })); return; }
+      picked.current = true;
       setResume({ kind: "file", file: { uri: file.uri, name: file.name, mimeType: file.mimeType || file.type, size: file.size } });
       setErrors((e) => { const n = { ...e }; delete n.resume; return n; });
     } catch {
@@ -183,6 +195,8 @@ export default function JobApplicationForm({ navigation, route }) {
     backToJobsList(navigation, jobId);
   };
 
+  // more details stay open once anything in them is filled
+  const showMore = more || MORE_FIELDS.some((k) => String(form[k] || "").trim());
   const field = (k, label, props = {}) => (
     <Input
       key={k}
@@ -199,7 +213,7 @@ export default function JobApplicationForm({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ScreenHeader title="job application" />
+      <ScreenHeader title="review & apply" />
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 40 + insets.bottom }}>
         <View style={styles.jobBox}>
           <View style={styles.jobIcon}><Ionicons name="briefcase-outline" size={21} color={T.ink} /></View>
@@ -209,27 +223,11 @@ export default function JobApplicationForm({ navigation, route }) {
           </View>
         </View>
         <View style={styles.panel}>
-          <Text style={styles.sectionTitle} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Contact details</Text>
-          <Text style={styles.note} maxFontSizeMultiplier={MAX_FONT_SCALE}>Fields marked * are required.</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Sending as</Text>
+          <Text style={styles.note} maxFontSizeMultiplier={MAX_FONT_SCALE}>From your profile: check it, then apply. Fields marked * are required.</Text>
           {field("fullName", "Full name", { autoComplete: "name", textContentType: "name" })}
           {field("email", "Email", { keyboardType: "email-address", autoCapitalize: "none", autoComplete: "email", textContentType: "emailAddress" })}
           {field("phone", "Phone", { keyboardType: "phone-pad", autoComplete: "tel", textContentType: "telephoneNumber" })}
-          {field("address", "Address")}
-          <View style={styles.row}>
-            {field("city", "City", { style: [styles.field, styles.half] })}
-            {field("country", "Country", { style: [styles.field, styles.half] })}
-          </View>
-        </View>
-        <View style={styles.panel}>
-          <Text style={styles.sectionTitle} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Experience and cover letter</Text>
-          {field("currentCompany", "Current company")}
-          {field("currentPosition", "Current position")}
-          {field("yearsOfExperience", "Years of experience", { keyboardType: "numeric" })}
-          {field("expectedSalary", "Expected salary")}
-          {field("noticePeriod", "Notice period")}
-          {field("coverLetter", "Cover letter", { multiline: true, numberOfLines: 5, placeholder: "Why are you a good fit for this role?" })}
-          {field("linkedInUrl", "LinkedIn URL", { autoCapitalize: "none", keyboardType: "url" })}
-
         </View>
         <View style={styles.panel}>
           <Text style={styles.sectionTitle} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Resume *</Text>
@@ -237,7 +235,7 @@ export default function JobApplicationForm({ navigation, route }) {
           {tailored && (
             <TouchableOpacity
               style={[styles.choice, resume.kind === "tailored" && styles.choiceOn]}
-              onPress={() => { setResume({ kind: "tailored", version: tailored }); setErrors((e) => { const n = { ...e }; delete n.resume; return n; }); }}
+              onPress={() => choose({ kind: "tailored", version: tailored })}
               disabled={sending}
               accessibilityRole="radio"
               accessibilityState={{ checked: resume.kind === "tailored", disabled: sending }}
@@ -254,7 +252,7 @@ export default function JobApplicationForm({ navigation, route }) {
             <TouchableOpacity
               key={r._id}
               style={[styles.choice, resume.kind === "tdc" && resume.resumeId === r._id && styles.choiceOn]}
-              onPress={() => { setResume({ kind: "tdc", resumeId: r._id }); setErrors((e) => { const n = { ...e }; delete n.resume; return n; }); }}
+              onPress={() => choose({ kind: "tdc", resumeId: r._id })}
               disabled={sending}
               accessibilityRole="radio"
               accessibilityState={{ checked: resume.kind === "tdc" && resume.resumeId === r._id, disabled: sending }}
@@ -269,7 +267,7 @@ export default function JobApplicationForm({ navigation, route }) {
           ))}
           <TouchableOpacity
             style={[styles.choice, resume.kind === "file" && styles.choiceOn, errors.resume && styles.choiceError]}
-            onPress={() => (resume.kind === "file" ? pickFile() : setResume({ kind: "file", file: null }))}
+            onPress={() => (resume.kind === "file" ? pickFile() : choose({ kind: "file", file: null }))}
             disabled={sending}
             accessibilityRole={tailored || tdcResumes.length ? "radio" : "button"}
             accessibilityState={tailored || tdcResumes.length ? { checked: resume.kind === "file", disabled: sending } : { disabled: sending }}
@@ -281,12 +279,44 @@ export default function JobApplicationForm({ navigation, route }) {
               <Text style={styles.choiceSub} maxFontSizeMultiplier={MAX_FONT_SCALE}>{resume.kind === "file" && resume.file?.size ? `${(resume.file.size / 1024).toFixed(0)} KB · tap to change` : "PDF, DOC or DOCX, up to 10 MB"}</Text>
             </View>
             {resume.kind === "file" && resume.file ? (
-              <TouchableOpacity onPress={() => setResume({ kind: "file", file: null })} disabled={sending} accessibilityRole="button" accessibilityLabel="remove the file" hitSlop={8}>
+              <TouchableOpacity onPress={() => choose({ kind: "file", file: null })} disabled={sending} accessibilityRole="button" accessibilityLabel="remove the file" hitSlop={8}>
                 <Ionicons name="close-circle" size={20} color={T.danger} />
               </TouchableOpacity>
             ) : null}
           </TouchableOpacity>
           {!!errors.resume && <Text style={styles.error} maxFontSizeMultiplier={MAX_FONT_SCALE}>{errors.resume}</Text>}
+        </View>
+
+        <View style={styles.panel}>
+          <Text style={styles.sectionTitle} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>Cover letter (optional)</Text>
+          {field("coverLetter", "Cover letter", { multiline: true, numberOfLines: 5, placeholder: "Why are you a good fit for this role? (optional)" })}
+        </View>
+        <View style={styles.panel}>
+          <TouchableOpacity
+            style={styles.moreToggle}
+            onPress={() => setMore((open) => !open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showMore }}
+            accessibilityLabel="more details, optional"
+          >
+            <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>More details (optional)</Text>
+            <Ionicons name={showMore ? "chevron-up" : "chevron-down"} size={19} color={T.ink} />
+          </TouchableOpacity>
+          {showMore && (
+            <View>
+              {field("address", "Address")}
+              <View style={styles.row}>
+                {field("city", "City", { style: [styles.field, styles.half] })}
+                {field("country", "Country", { style: [styles.field, styles.half] })}
+              </View>
+              {field("currentCompany", "Current company")}
+              {field("currentPosition", "Current position")}
+              {field("yearsOfExperience", "Years of experience", { keyboardType: "numeric" })}
+              {field("expectedSalary", "Expected salary")}
+              {field("noticePeriod", "Notice period")}
+              {field("linkedInUrl", "LinkedIn URL", { autoCapitalize: "none", keyboardType: "url" })}
+            </View>
+          )}
         </View>
 
         {!!serverError && (
@@ -321,6 +351,7 @@ const styles = StyleSheet.create({
   jobCopy: { flex: 1, minWidth: 0 },
   panel: { backgroundColor: T.card, borderWidth: 1, borderColor: T.line, borderRadius: 16, padding: 12, marginTop: 12 },
   sectionTitle: { fontFamily: F.headingBold, fontSize: 17, color: T.ink },
+  moreToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 40 },
   resumeHint: { marginTop: 3, marginBottom: 10 },
   jobTitle: { fontFamily: F.headingBold, fontSize: 17, color: T.ink },
   jobMeta: { fontFamily: F.body, fontSize: 13.5, color: T.textMuted, marginTop: 2 },

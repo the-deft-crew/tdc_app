@@ -20,7 +20,7 @@
       "infoPlist": {
         "NSCameraUsageDescription": "tdc uses the camera to scan QR codes at brands and to take photos you send in chats.",
         "NSMicrophoneUsageDescription": "TDC uses the microphone to record and send voice messages in chats.",
-        "NSLocationWhenInUseUsageDescription": "tdc uses your location to show deals near you.",
+        "NSLocationWhenInUseUsageDescription": "tdc uses your location to show deals and jobs near you.",
         "NSPhotoLibraryUsageDescription": "TDC uses your photo library so you can select photos to upload to your profile and share with other users.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
@@ -157,7 +157,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "tdc uses your location to show deals near you."
+          "locationWhenInUsePermission": "tdc uses your location to show deals and jobs near you."
         }
       ],
       "expo-navigation-bar",

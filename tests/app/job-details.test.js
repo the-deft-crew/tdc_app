@@ -234,7 +234,8 @@ const deferred = () => { let resolve, reject; const p = new Promise((a, b) => { 
   {
     const { validate, buildBody, REQUIRED } = FormMod;
     const e = validate({ fullName: " ", email: "a@b.c", phone: "", coverLetter: "x" }, { kind: "file", file: null });
-    ok(e.fullName === "Full name is required" && e.phone === "Phone is required" && !e.email && !e.coverLetter && e.resume === "Choose a resume to send" && Object.keys(REQUIRED).join() === "fullName,email,phone,coverLetter", "validate: the same required fields as before (name, email, phone, cover letter) and a resume");
+    ok(e.fullName === "Full name is required" && e.phone === "Phone is required" && !e.email && !e.coverLetter && e.resume === "Choose a resume to send" && Object.keys(REQUIRED).join() === "fullName,email,phone", "validate: name, email, phone and a resume required; the cover letter optional (jobs-near-me)");
+    ok(!validate({ fullName: "a", email: "b", phone: "c", coverLetter: "" }, { kind: "file", file: { uri: "u", name: "cv.pdf" } }).coverLetter, "validate: no cover letter is fine");
     ok(!validate({ fullName: "a", email: "b", phone: "c", coverLetter: "d" }, { kind: "tailored", version: { id: "v1" } }).resume, "validate: the tailored version counts as a resume");
     const b1 = buildBody({ fullName: " Sana ", yearsOfExperience: "2" }, { kind: "file", file: { uri: "file:///cv.pdf", name: "cv.pdf", mimeType: "application/pdf" } }, () => new FakeFormData());
     const b2 = buildBody({ fullName: "Sana" }, { kind: "tailored", version: { id: "v1" } }, () => new FakeFormData());
@@ -252,7 +253,9 @@ const deferred = () => { let resolve, reject; const p = new Promise((a, b) => { 
     ok(all(root.tree, (x) => x.type === "KeyboardAwareScrollView").length === 1, "keyboard-safe, scrollable form (KeyboardAwareScrollView)");
     submitBtn(root.tree).props.onPress(); await settle(root);
     ok(net.posts.length === 0, "missing fields: nothing is sent");
-    ok(input(root.tree, "Phone").props.error === "Phone is required" && input(root.tree, "Cover letter").props.error === "Cover letter is required" && !input(root.tree, "Full name").props.error, "…an error under each missing field");
+    ok(input(root.tree, "Phone").props.error === "Phone is required" && !input(root.tree, "Cover letter").props.error && !input(root.tree, "Full name").props.error, "…an error under each missing field (the cover letter is optional)");
+    ok(textOf(root.tree).includes("review & apply") || all(root.tree, (x) => x.props?.title === "review & apply").length === 1, "one review & apply screen");
+    ok(!input(root.tree, "City") && !input(root.tree, "Address"), "the other details are folded under more details");
     ok(textOf(root.tree).includes("Choose a resume to send"), "…and under the resume");
     await fill(root, { Phone: "0300" });
     ok(!input(root.tree, "Phone").props.error, "typing clears that field's error");
@@ -265,6 +268,7 @@ const deferred = () => { let resolve, reject; const p = new Promise((a, b) => { 
     net.post = async () => { const e = new Error("400"); e.response = { status: 400, data: { message: "You have already applied for this position" } }; throw e; };
     const root = mount(React.createElement(Form, { navigation: navi, route: { params: { jobId: "j1", job: { title: "React intern" } } } }));
     await settle(root);
+    all(root.tree, (x) => x.props?.accessibilityLabel === "more details, optional")[0].props.onPress(); await settle(root);
     await fill(root, { Phone: "0300 1234567", "Cover letter": "I build React apps.", City: "Lahore" });
     nextPick = { assets: [{ uri: "file:///cv.pdf", name: "cv.pdf", mimeType: "application/pdf", size: 2048 }] };
     all(root.tree, (x) => x.props?.accessibilityLabel === "upload a resume file, PDF, DOC or DOCX")[0].props.onPress(); await settle(root);
@@ -307,6 +311,27 @@ const deferred = () => { let resolve, reject; const p = new Promise((a, b) => { 
     ok(formEvents.some((e) => e[0] === "job_apply_tdc_resume") && meta.length === 1, "funnel job_apply_tdc_resume after the server confirmed; Meta once");
     formFlags.resumeV2 = false;
     contexts.set(ResumeContext, {});
+  }
+
+  // jobs-near-me: closer to one tap: phone from the profile, the primary tdc resume chosen, no cover letter needed
+  {
+    formFlags.resumeV2 = true;
+    contexts.set(ResumeContext, { resumes: [{ _id: "r1", personalInfo: { firstName: "Sana", lastName: "Ali", title: "Old" } }, { _id: "r2", isPrimary: true, personalInfo: { firstName: "Sana", lastName: "Ali", title: "React Intern" } }] });
+    contexts.set(AuthContext, { user: { name: "Sana Ali", email: "sana@test.pk", phone: "0300 1234567" }, token: "t", isGuest: false });
+    const navi = makeNav(stack());
+    net.posts.length = 0; meta.length = 0;
+    net.post = async () => ({ data: { application: { _id: "a10" } } });
+    const root = mount(React.createElement(Form, { navigation: navi, route: { params: { jobId: "j10", job: { title: "React intern" } } } }));
+    await settle(root);
+    ok(input(root.tree, "Full name").props.value === "Sana Ali" && input(root.tree, "Email").props.value === "sana@test.pk" && input(root.tree, "Phone").props.value === "0300 1234567", "name, email and phone filled from the profile");
+    const tdcChoice = all(root.tree, (x) => x.props?.accessibilityLabel === "send my tdc resume Sana Ali – React Intern")[0];
+    ok(tdcChoice?.props.accessibilityState?.checked === true, "the primary tdc resume is chosen by default");
+    submitBtn(root.tree).props.onPress(); await settle(root);
+    const sent = net.posts[0]?.body;
+    ok(net.posts.length === 1 && sent.get("coverLetter") === "" && sent.get("tdcResumeId") === "r2" && sent.get("phone") === "0300 1234567", "one tap: sent with no cover letter, the primary tdc resume and the profile phone", JSON.stringify(net.posts.length));
+    formFlags.resumeV2 = false;
+    contexts.set(ResumeContext, {});
+    contexts.set(AuthContext, { user: { name: "Sana Ali", email: "sana@test.pk" }, token: "t", isGuest: false });
   }
 
   // 3. success: one send even with a double tap, back held while sending, Meta once after the server, back to the list

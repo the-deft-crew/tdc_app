@@ -10,6 +10,7 @@ import Button from "../../../ui/Button";
 import Chip from "../../../ui/Chip";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
 import { saveList, clean, keyOf } from "./sectionList";
+import { EnglishInput } from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export const LEVELS = Object.freeze(["Native", "Fluent", "Intermediate", "Basic"]);
 export const QUICK = Object.freeze(["English", "Urdu", "Punjabi", "Sindhi", "Pashto", "Arabic"]);
@@ -87,7 +88,7 @@ export default function LanguagesStep({ resume, io, registerAdd }) {
             </View>
           </View>
         )}
-        <Input label="Other language" value={name} onChangeText={setName} placeholder="e.g. French" maxLength={60} returnKeyType="done" onSubmitEditing={() => add()} />
+        <EnglishInput label="Other language" value={name} onChangeText={setName} placeholder="e.g. French" maxLength={60} returnKeyType="done" onSubmitEditing={() => add()} />
         {!!err && <Text style={s.err} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>{err}</Text>}
         <Button title="Add language" variant="accent" size="small" full={false} style={s.addButton} icon={<Ionicons name="add-circle-outline" size={18} color={name.trim() ? T.ink : T.textMuted} />} onPress={() => add()} loading={saving} disabled={saving || !name.trim()} />
       </View>

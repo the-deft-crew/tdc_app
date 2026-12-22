@@ -16,6 +16,11 @@ const data = (r) => r?.data?.data ?? null;
 export const coachCall = async (action, facts) => data(await client().post("/resume/ai/coach", { action, facts }, { timeout: 45000 }));
 export const checkField = async (field, text, current) => data(await client().post("/resume/ai/check", { field, text, current: !!current }, { timeout: 20000 }))?.issues || [];
 export const autofixPreview = async (resumeId) => data(await client().post("/resume/ai/autofix", { resumeId }, { timeout: 20000 }));
+// fix/coach-input: the builder's "tap to translate": a field typed in Urdu / Sindhi script → its English (the resume is
+// always English). Throws with the server's friendly line when the AI can't.
+export async function translateText(text) {
+  return data(await client().post("/resume/ai/translate", { text: String(text || "").slice(0, 1500) }, { timeout: 25000 }))?.text || "";
+}
 // fix/coach-input: lang (en / ur / sd) tells the server which language and script to write; it has its own daily cap
 // (VOICE_DAILY_LIMIT, apart from the AI writing limit)
 export async function transcribe(uri, seconds, lang) {

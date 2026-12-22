@@ -9,6 +9,7 @@ import Button from "../../../ui/Button";
 import Chip from "../../../ui/Chip";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
 import { saveList, clean } from "./sectionList";
+import { EnglishInput } from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function CourseworkSection({ resume, io }) {
   const items = (Array.isArray(resume?.coursework) ? resume.coursework : []).filter((c) => String(c || "").trim());
@@ -26,7 +27,7 @@ export default function CourseworkSection({ resume, io }) {
       <Text style={s.h} maxFontSizeMultiplier={MAX_FONT_SCALE}>relevant coursework (optional)</Text>
       <Text style={s.sub} maxFontSizeMultiplier={MAX_FONT_SCALE}>courses that fit the job you want. tap one to remove it.</Text>
       <View style={s.chips}>{items.map((c) => <Chip key={c} label={c} selected onPress={() => remove(c)} />)}</View>
-      <Input value={course} onChangeText={setCourse} placeholder="e.g. Data Structures" maxLength={80} accessibilityLabel="a course" onSubmitEditing={add} returnKeyType="done" />
+      <EnglishInput value={course} onChangeText={setCourse} placeholder="e.g. Data Structures" maxLength={80} accessibilityLabel="a course" onSubmitEditing={add} returnKeyType="done" />
       {!!err && <Text style={s.err} maxFontSizeMultiplier={MAX_FONT_SCALE}>{err}</Text>}
       <Button title="add course" variant="secondary" size="small" full={false} onPress={add} disabled={!course.trim()} />
     </View>

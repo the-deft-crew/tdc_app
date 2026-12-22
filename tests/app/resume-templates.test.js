@@ -29,6 +29,8 @@ const { ok, done } = H.counter();
   ok(!/^\s*(import|export)\b/m.test(H.read("app/src/utils/resumeRender.js")) && !/require\(/.test(H.read("app/src/utils/resumeRender.js")), "the shared renderer is pure: no imports, no require");
 
   console.log("── the five looks, byte for byte");
+  // fix/coach-input (owner, 22 Dec): the resume is always English, so the "urdu" fixture's 52 outputs (v1 7, v2 45) were
+  // re-recorded: its Urdu name and institute are no longer printed. Every other output is unchanged.
   const v1 = require("./fixtures-renderer-v1.json");
   const v2 = require("./fixtures-renderer-v2.json");
   const diff = [];

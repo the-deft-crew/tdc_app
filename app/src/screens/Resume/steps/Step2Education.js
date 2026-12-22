@@ -8,6 +8,7 @@ import { Alert, Switch, Text, TextInput, TouchableOpacity, View } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep2(ctx) {
   const { showGpa, setShowGpa, addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate } = ctx;
@@ -85,7 +86,7 @@ export default function renderStep2(ctx) {
         </Text>
 
         <Text style={styles.inputLabel}>degree</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Bachelor of Science"
           placeholderTextColor={T.textFaint}
@@ -94,7 +95,7 @@ export default function renderStep2(ctx) {
         />
 
         <Text style={styles.inputLabel}>field of study</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Computer Science"
           placeholderTextColor={T.textFaint}
@@ -103,7 +104,7 @@ export default function renderStep2(ctx) {
         />
 
         <Text style={styles.inputLabel}>University / Institution</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Massachusetts Institute of Technology"
           placeholderTextColor={T.textFaint}
@@ -120,7 +121,7 @@ export default function renderStep2(ctx) {
         <View style={styles.inputGridRow}>
           {showGpa || String(eduGpa || '').trim() || !setShowGpa ? <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.inputLabel}>CGPA / GPA (optional)</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="e.g. 3.8 / 4.0"
               placeholderTextColor={T.textFaint}
@@ -130,7 +131,7 @@ export default function renderStep2(ctx) {
           </View> : null}
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.inputLabel}>Current Semester (Optional)</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="e.g. 6th Semester"
               placeholderTextColor={T.textFaint}
@@ -141,7 +142,7 @@ export default function renderStep2(ctx) {
         </View>
 
         <Text style={styles.inputLabel}>start date</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Sep 2020"
           placeholderTextColor={T.textFaint}
@@ -162,7 +163,7 @@ export default function renderStep2(ctx) {
         {!eduCurrent && (
           <>
             <Text style={styles.inputLabel}>end date</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="e.g. May 2024"
               placeholderTextColor={T.textFaint}

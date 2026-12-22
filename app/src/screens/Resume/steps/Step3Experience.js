@@ -10,6 +10,7 @@ import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
 import { linesOfEntry } from '../../../utils/entryMatch'; // coach polish: one-line entries get 'make this professional'
 import resumeApi from '../../../api/resumeApi';
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep3(ctx) {
   // coach v4: hideOldAi (resumeCoachV4 on) hides the old "ai enhance": "Improve with AI" replaces it
@@ -102,7 +103,7 @@ export default function renderStep3(ctx) {
         </Text>
 
         <Text style={styles.inputLabel}>company name</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Google"
           placeholderTextColor={T.textFaint}
@@ -111,7 +112,7 @@ export default function renderStep3(ctx) {
         />
 
         <Text style={styles.inputLabel}>Job Title / Role</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Software Engineer"
           placeholderTextColor={T.textFaint}
@@ -120,7 +121,7 @@ export default function renderStep3(ctx) {
         />
 
         <Text style={styles.inputLabel}>location</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Mountain View, CA"
           placeholderTextColor={T.textFaint}
@@ -129,7 +130,7 @@ export default function renderStep3(ctx) {
         />
 
         <Text style={styles.inputLabel}>start date</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Jan 2022"
           placeholderTextColor={T.textFaint}
@@ -150,7 +151,7 @@ export default function renderStep3(ctx) {
         {!workCurrent && (
           <>
             <Text style={styles.inputLabel}>end date</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="e.g. Dec 2023"
               placeholderTextColor={T.textFaint}
@@ -169,7 +170,7 @@ export default function renderStep3(ctx) {
             </TouchableOpacity>
           )}
         </View>
-        <TextInput
+        <EnglishField
           style={[styles.textInput, styles.summaryTextarea]}
           multiline
           placeholder="Describe your key responsibilities and achievements. The AI can convert these into polished ATS-friendly bullet points."

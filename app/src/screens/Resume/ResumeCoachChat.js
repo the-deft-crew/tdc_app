@@ -147,7 +147,8 @@ export default function ResumeCoachChat() {
       apply(result, opts);
       return true;
     } catch (e) {
-      setErr(e?.response?.status === 429 ? "too many answers at once. wait a few minutes and carry on." : "i couldn't save that. check your connection and send it again.");
+      // fix/coach-input: the resume is always English; the server couldn't translate the answer (AI down)
+      setErr(e?.response?.data?.code === "NOT_ENGLISH" ? "please write this part in English or try again." : e?.response?.status === 429 ? "too many answers at once. wait a few minutes and carry on." : "i couldn't save that. check your connection and send it again.");
       return false;
     } finally { request.current = false; setBusy(false); }
   };

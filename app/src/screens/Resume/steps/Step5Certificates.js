@@ -8,6 +8,7 @@ import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep5(ctx) {
   const { addHandlers, certExpiryDate, certIssueDate, certIssuer, certName, certUrl, confirmRemove, currentResume, editingCertIndex, removeItem, saveItem, saveListItem, setCertExpiryDate, setCertIssueDate, setCertIssuer, setCertName, setCertUrl, setEditingCertIndex } = ctx;
@@ -72,7 +73,7 @@ export default function renderStep5(ctx) {
         </Text>
 
         <Text style={styles.inputLabel}>certification name</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. AWS Certified Solutions Architect"
           placeholderTextColor={T.textFaint}
@@ -81,7 +82,7 @@ export default function renderStep5(ctx) {
         />
 
         <Text style={styles.inputLabel}>issuer</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Amazon Web Services"
           placeholderTextColor={T.textFaint}
@@ -90,7 +91,7 @@ export default function renderStep5(ctx) {
         />
 
         <Text style={styles.inputLabel}>issue date</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. March 2024"
           placeholderTextColor={T.textFaint}
@@ -99,7 +100,7 @@ export default function renderStep5(ctx) {
         />
 
         <Text style={styles.inputLabel}>Credential URL (Optional)</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="credly.com/badges/..."
           placeholderTextColor={T.textFaint}
@@ -109,7 +110,7 @@ export default function renderStep5(ctx) {
         />
 
         <Text style={styles.inputLabel}>Expiry Date (Optional)</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. March 2027"
           placeholderTextColor={T.textFaint}

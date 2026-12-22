@@ -8,6 +8,7 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet 
 import { Ionicons } from '@expo/vector-icons';
 import { assistBullets } from '../../../resume/strength';
 import { color as T, font as F, MAX_FONT_SCALE as M } from '../../../theme/tokens';
+import EnglishField from "../steps/EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export const AI_DOWN = "AI couldn't help right now. You can still write it yourself: start with a verb and say what changed.";
 /** the server's own friendly message (limit, too short, unavailable), else a plain one */
@@ -51,7 +52,7 @@ export default function AssistBullets({ section = 'experience', title = '', role
         <Text style={s.title} maxFontSizeMultiplier={M}>Improve with AI</Text>
       </View>
       <Text style={s.hint} maxFontSizeMultiplier={M}>write what you did in your own words. we turn it into 3 strong lines to choose from.</Text>
-      <TextInput
+      <EnglishField
         value={notes}
         onChangeText={setNotes}
         placeholder="e.g. ran the society's instagram, more people came to events"

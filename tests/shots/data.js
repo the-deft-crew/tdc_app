@@ -113,7 +113,41 @@ const TIPS = [
 ];
 const UX = (score, label, done, n, extra = {}) => ({ progress: { score, label, sections: SECTIONS(done), question: { n, of: 8, extended: false } }, tips: TIPS, chips: [], ...extra });
 
+// coach v4 (22 Dec): the new builder flow, made-up data only
+const V4Q = { // a quarter page: what most students start with
+  _id: "v4q", template: "modern_ats", settings: { track: "fresher" },
+  targetJobs: [{ jobTitle: "Marketing intern" }],
+  personalInfo: { firstName: "Ayesha", lastName: "Example", email: "ayesha.example@example.com", phone: "+92 300 0000000", city: "Lahore" },
+  professionalSummary: {},
+  education: [{ _id: "e1", institution: "Sample University", degree: "BBA", fieldOfStudy: "Marketing", startDate: "2022-09-01T00:00:00.000Z", endDate: "2026-06-01T00:00:00.000Z" }],
+  projects: [{ _id: "p1", name: "Cafe business plan", description: "A marketing plan for a campus cafe" }],
+  skills: [{ name: "Canva" }, { name: "Excel" }],
+  workExperience: [], activities: [], volunteering: [], awards: [], certifications: [], languages: [],
+};
+const V4S = { ...JSON.parse(JSON.stringify(STRONG)), _id: "v4s", settings: { track: "fresher" } };
+const ASSIST = {
+  bullets: { options: ["Ran the marketing society's Instagram and grew event turnout by [X]%", "Planned and promoted 4 society events with a team of 6", "Wrote and scheduled the posts for every society event"], placeholders: 1 },
+  summary: { options: ["Final-year BBA student at Sample University with hands-on social media work for the marketing society, looking for a marketing intern role.", "BBA (Marketing) student who has planned campus events and built a cafe business plan; aiming for a marketing internship."] },
+  skills: { suggestions: ["Social media marketing", "Copywriting", "Google Analytics", "Market research", "SEO", "Presentation"], ai: true },
+};
+const NOTES = { type: ["your notes for the AI", "ran the society instagram, more people came to our events"] };
+const V4UX = (resume) => ({ progress: { score: 30, label: "needs work", sections: SECTIONS(["role", "education"]), question: { n: 3, of: 8, extended: false } }, tips: TIPS.slice(0, 2), chips: [], resume });
 const BROWSER = {
+  
+  "v4-role": { screen: "ResumeBuilder", params: { resumeId: "v4q" }, resumes: [V4Q] },
+  "v4-personal": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "personal" }, resumes: [V4Q] },
+  "v4-education": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "education" }, resumes: [V4Q] },
+  "v4-experience": { screen: "ResumeBuilder", params: { resumeId: "v4q", step: 3 }, resumes: [V4Q], assist: ASSIST },
+  "v4-activities": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "activities" }, resumes: [V4Q], assist: ASSIST },
+  "v4-volunteering": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "volunteering" }, resumes: [V4Q], assist: ASSIST },
+  "v4-projects": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "projects" }, resumes: [V4Q], assist: ASSIST },
+  "v4-skills": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "skills" }, resumes: [V4Q], assist: ASSIST },
+  "v4-summary": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "summary" }, resumes: [V4Q], assist: ASSIST },
+  "v4-review-quarter": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "review" }, resumes: [V4Q] },
+  "v4-review-strong": { screen: "ResumeBuilder", params: { resumeId: "v4s", stepKey: "review" }, resumes: [V4S] },
+  "v4-awards": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "awards" }, resumes: [V4Q] },
+  "v4-chat": { screen: "ResumeCoachChat", params: { resumeId: "v4q" }, resumes: [V4Q], chat: { all: C_START, extra: V4UX() } },
+
   "templates-tab": { screen: "TemplateStudio", params: { resumeId: "m18" }, resumes: [M18] },
   "missing-tab": { screen: "TemplateStudio", params: { resumeId: "m18", tab: "missing" }, resumes: [M18] },
   "blocked-download": { screen: "ViewResume", params: { resumeId: "m18" }, resumes: [M18] },
@@ -132,6 +166,21 @@ const BROWSER = {
   "coach-finish": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_BULLET, extra: { ...UX(66, "good", ["role", "education", "projects", "summary"], 8), done: true, messages: [{ from: "tdc", text: "done!" }], finish: { before: 19, after: 66, beforeLabel: "getting started", afterLabel: "good", added: [{ section: "education", n: 1 }, { section: "projects", n: 2 }, { section: "summary", n: 1 }], next: [TIPS[2], TIPS[3]] } } } },
 };
 const SCENES = [
+  { id: "v4-role", file: "v4-01-role", title: "coach v4: step 1, the job you want (why it matters, page bar, V4 score)", height: 1200 },
+  { id: "v4-role", file: "v4-01b-role-guide-open", title: "coach v4: the tip, example and common mistake (tap)", height: 1200, steps: [{ click: "show a tip, an example and the common mistake" }] },
+  { id: "v4-personal", file: "v4-02-personal", title: "coach v4: personal", height: 1500 },
+  { id: "v4-education", file: "v4-03-education", title: "coach v4: education", height: 1600 },
+  { id: "v4-experience", file: "v4-04-experience-ai", title: "coach v4: experience with 'Improve with AI' (3 options, [X] note)", height: 2300, steps: [NOTES, { click: "improve with AI", wait: 600 }] },
+  { id: "v4-activities", file: "v4-05-activities-ai", title: "coach v4: activities (a fresher's experience) with AI options", height: 2300, steps: [NOTES, { click: "improve with AI", wait: 600 }] },
+  { id: "v4-volunteering", file: "v4-06-volunteering", title: "coach v4: volunteering", height: 1800 },
+  { id: "v4-projects", file: "v4-07-projects-ai", title: "coach v4: projects with AI options", height: 2300, steps: [NOTES, { click: "improve with AI", wait: 600 }] },
+  { id: "v4-skills", file: "v4-08-skills-chips", title: "coach v4: skills with the role's skill chips", height: 1800 },
+  { id: "v4-summary", file: "v4-09-summary-ai", title: "coach v4: summary with 2 AI options", height: 2000, steps: [{ click: "write my summary with AI", wait: 600 }] },
+  { id: "v4-review-quarter", file: "v4-10-review-quarter-page", title: "coach v4: Review of a ¼-page resume (score ≤35, likely rejected, breakdown)", height: 3400 },
+  { id: "v4-review-strong", file: "v4-11-review-strong-fresher", title: "coach v4: Review of a strong fresher (ready to send, likely shortlisted)", height: 3400 },
+  { id: "v4-awards", file: "v4-12-extra-awards", title: "coach v4: an extra section opened from Review", height: 1400 },
+  { id: "v4-chat", file: "v4-13-chat-v4-score", title: "coach v4: the chat header with the V4 score, label and recruiter check", height: 1100 },
+
   { id: "templates-tab", file: "09-templates-tab-with-banner", title: "the template step: templates always open, 'missing (18)' tab, the banner", measure: M18, height: 1300 },
   { id: "missing-tab", file: "10-missing-tab-grouped", title: "the missing tab: grouped by section, one card per entry, 'see example' once", measure: M18, height: 1700, steps: [{ click: "see example: Design intern" }] },
   { id: "blocked-download", file: "11-download-blocked", title: "download waits: the top item named, 'see what's missing' opens the tab", measure: M18, steps: [{ click: "Save to", wait: 600 }] },

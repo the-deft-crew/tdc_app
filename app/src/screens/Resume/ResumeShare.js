@@ -27,7 +27,8 @@ import QRCode from 'react-native-qrcode-svg';
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
 import ScreenHeader from "../../ui/ScreenHeader";
 import { copyToClipboard } from '../../utils/clipboard';
-import { resumeStrength, resumeName } from '../../utils/resumeRules';
+import { resumeName } from '../../utils/resumeRules';
+import { v4Of } from '../../resume/scoreV4'; // coach v4: the one score
 import useFlag from '../../hooks/useFlag';
 import VerifiedLine from './finish/VerifiedLine'; // P3d (resumeVerified)
 import PublicPageCard from './finish/PublicPageCard'; // P3d (resumePublicPage)
@@ -286,7 +287,7 @@ View full resume: ${shareLink}
               {resume?.professionalSummary?.title || 'No title set'}
             </Text>
             <Text style={styles.resumeCompleteness}>
-              resume strength {resumeStrength(resume).score}% · how ready it is for employers
+              resume score {v4Of(resume).score}/100 · {v4Of(resume).label}
             </Text>
           </View>
         </View>

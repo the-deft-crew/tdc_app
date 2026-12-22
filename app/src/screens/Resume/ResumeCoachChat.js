@@ -30,7 +30,8 @@ import useFlag from "../../hooks/useFlag";
 import { funnel } from "../../analytics/funnel";
 import SuggestionList from "./coach/SuggestionList";
 import HoldToTalk from "./coach/HoldToTalk";
-import CoachProgress, { friendlyLabel } from "./coach/CoachProgress";
+import CoachProgress from "./coach/CoachProgress";
+import { v4Of } from "../../resume/scoreV4"; // coach v4: the V4 score, labels and recruiter check (no V2 / V3 number)
 import NextFix from "./coach/NextFix";
 import QuickReplies from "./coach/QuickReplies";
 import BulletPreview from "./coach/BulletPreview";
@@ -76,6 +77,7 @@ export default function ResumeCoachChat() {
   const [tips, setTips] = useState([]);
   const [chips, setChips] = useState([]);
   const [finishCard, setFinishCard] = useState(null);
+  const [v4Chat, setV4Chat] = useState(null); // coach v4: the server's V4 report for this chat
   const [resumedAt, setResumedAt] = useState(null); // { n, of } when the chat reopened mid-way
   const [typing, setTyping] = useState(false); // fix/coach-fix-on-focus: the answer box is focused (the tip card steps aside)
   const [msgs, setMsgs] = useState([]);
@@ -127,6 +129,7 @@ export default function ResumeCoachChat() {
     setTips(Array.isArray(d.tips) ? d.tips : []);
     setChips(Array.isArray(d.chips) ? d.chips : []);
     setFinishCard(d.finish && typeof d.finish.after === "number" ? d.finish : null);
+    setV4Chat(d.v4 && typeof d.v4.score === "number" ? d.v4 : null);
     if (d.resume && replaceResume) replaceResume(d.resume);
   };
   const run = async (fn, opts) => {
@@ -229,12 +232,15 @@ export default function ResumeCoachChat() {
     } catch { setEditError("that edit wasn't saved. try again."); }
   };
 
-  const st = resume ? strengthOf(resume, undefined, scoreOpts) : null;
+  // coach v4: the server's V4 (it has the measured page) or the same score worked out here
+  const local = resume ? v4Of(resume) : null;
+  const v4 = v4Chat || local;
   const q = coachV3 && quality ? quality : null;
   // feat/coach-v3-ux: the new look when the server sends progress; an old V3 server: the same header from its score
   // and its recruiter flags as plain tips (no red, no "fix it" without a key)
   const ux = coachV3 && !!progress;
-  const head = ux ? progress : q ? { score: q.score, label: friendlyLabel(q.score), sections: [] } : null;
+  const head = ux ? { ...progress, ...(v4 ? { score: v4.score, label: v4.label } : {}) } : q && v4 ? { score: v4.score, label: v4.label, sections: [] } : null;
+  const finishV4 = finishCard && v4 ? { ...finishCard, after: v4.score, afterLabel: v4.label, check: finishCard.check || v4.check, before: finishCard.check ? finishCard.before : v4.score, beforeLabel: finishCard.check ? finishCard.beforeLabel : v4.label } : finishCard;
   const tipList = ux ? tips : q && Array.isArray(q.recruiterFlags) ? q.recruiterFlags.map((f) => ({ key: null, text: f.text, why: f.fix || "" })) : [];
   const qText = ux ? questionText(progress.question) : "";
   if (ux && done && finishCard) {
@@ -242,7 +248,8 @@ export default function ResumeCoachChat() {
       <Screen edges={["top", "bottom"]}>
         <ScreenHeader title="build by chatting" />
         <CoachFinish
-          finish={finishCard}
+          finish={finishV4}
+          onFixStep={(stepKey) => navigation.navigate("ResumeBuilder", { resumeId, stepKey })}
           onDoNow={fixTip}
           onPreview={() => navigation.navigate("ResumeView", { resumeId })}
           onDownload={() => navigation.navigate("ResumeView", { resumeId, autoDownload: true })}
@@ -259,7 +266,7 @@ export default function ResumeCoachChat() {
       ) : null}
       {head ? (
         <>
-          <CoachProgress progress={head} onChip={(c) => resumeId && c.step && navigation.navigate("ResumeBuilder", { resumeId, stepKey: c.step })} />
+          <CoachProgress progress={head} check={v4 ? v4.check : null} onChip={(c) => resumeId && c.step && navigation.navigate("ResumeBuilder", { resumeId, stepKey: c.step })} />
           {!done && !typing && <NextFix tips={tipList} onFix={fixTip} disabled={busy || !ready} />}
           {showLatest && <View style={s.latestRow}><Button title="latest" icon={<Ionicons name="arrow-down" size={14} color={T.ink} />} variant="secondary" size="small" full={false} onPress={followLatest} /></View>}
         </>
@@ -269,7 +276,7 @@ export default function ResumeCoachChat() {
         <View style={s.progressCopy}>
           <Text style={s.liveTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>Resume progress</Text>
           <Text style={s.liveText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            {st ? [`${st.score}% strength`, ready && (gaps.length ? `${gaps.length} to add` : "Minimums met")].filter(Boolean).join(" / ") : "Your answers build your resume"}
+            {v4 ? [`score ${v4.score}/100 · ${v4.label}`, ready && (gaps.length ? `${gaps.length} to add` : "Minimums met")].filter(Boolean).join(" / ") : "Your answers build your resume"}
           </Text>
         </View>
         {showLatest && <Button title="latest" icon={<Ionicons name="arrow-down" size={14} color={T.ink} />} variant="secondary" size="small" full={false} onPress={followLatest} />}

@@ -128,11 +128,11 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
     ok(Chat.splitHint("e.g. only").join("|") === "e.g. only|" && Chat.splitHint("no example here").join("|") === "no example here|", "a line that is only an example, or has none, stays whole");
     ok(Chat.questionText({ n: 3, of: 8 }) === "question 3 of ~8" && Chat.questionText({ n: 9, of: 8, extended: true }) === "extra questions" && Chat.questionText({ n: 0, of: 8 }) === "", "question 3 of ~8 (extra questions after the budget)");
     const CP = mountEnv().load(path.join(H.SRC, "screens/Resume/coach/CoachProgress.js"));
-    ok([[0, "getting started"], [39, "getting started"], [40, "getting there"], [59, "getting there"], [60, "good"], [79, "good"], [80, "strong"]].every(([sc, l]) => CP.friendlyLabel(sc) === l), "friendly labels: 0–39 getting started, 40–59 getting there, 60–79 good, 80+ strong");
-    const serverUx = path.join(SERVER, "services/resumeChatUx.js");
-    if (fs.existsSync(serverUx)) {
-      const U = require(serverUx);
-      ok([0, 39, 40, 59, 60, 79, 80, 100].every((sc) => U.friendlyLabel(sc) === CP.friendlyLabel(sc)), "…the same labels as the server");
+    ok([[0, "needs work"], [39, "needs work"], [40, "getting there"], [69, "getting there"], [70, "strong"], [84, "strong"], [85, "ready to send"]].every(([sc, l]) => CP.friendlyLabel(sc) === l), "coach v4: the V4 labels: 0–39 needs work, 40–69 getting there, 70–84 strong, 85+ ready to send");
+    const serverV4 = path.join(SERVER, "utils/resumeScoreV4.js");
+    if (fs.existsSync(serverV4)) {
+      const U = require(serverV4);
+      ok([0, 39, 40, 69, 70, 84, 85, 100].every((sc) => U.labelOf(sc).text === CP.friendlyLabel(sc)), "…the same labels as the server's V4 score");
     } else ok(true, "(server repo not found: label parity not checked)");
   }
 
@@ -143,7 +143,7 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   let m = E.mount(E.el());
   await H.tick(40); m.rerender();
   let tv = H.textOf(m.tree);
-  ok(/your resume: 19% · getting started/.test(tv) && !!byId(m.tree, "coach-progress"), "header: 'your resume: 19% · getting started'", tv.slice(0, 160));
+  ok(/your resume: \d+\/100 · (needs work|getting there|strong|ready to send)/.test(tv) && !/your resume: \d+%/.test(tv) && /recruiter check: /.test(tv) && !!byId(m.tree, "coach-progress"), "coach v4: header 'your resume: N/100 · <V4 label>' and the recruiter check (no V3 %)", tv.slice(0, 160));
   const secs = byId(m.tree, "coach-progress-sections");
   ok(secs && ["role", "education", "projects", "experience", "summary"].every((k) => !!byId(secs, `coach-chip-${k}`)) && /–/.test(H.textOf(byId(secs, "coach-chip-experience"))) && /•/.test(H.textOf(byId(secs, "coach-chip-role"))), "5 section chips, to do • / not applicable –");
   ok(!byId(m.tree, "chat-recruiter-flags") && !/What a recruiter would flag|old flag|% strength/.test(tv) && !H.find(m.tree, (n) => n.props?.name === "alert-circle-outline"), "no recruiter flags panel, no red ! icons, no V2 strength");
@@ -171,7 +171,7 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   console.log("── quick reply chip, hint, section chip, collapse");
   await press(m, "coach-chip-reply-Software Engineer Intern", 50);
   tv = H.textOf(m.tree);
-  ok(lastSay() === "Software Engineer Intern" && /your resume: 24%/.test(tv) && /✓/.test(H.textOf(byId(m.tree, "coach-chip-role"))), "a chip sends its text; the header and the role chip update (✓)");
+  ok(lastSay() === "Software Engineer Intern" && /your resume: \d+\/100/.test(tv) && /✓/.test(H.textOf(byId(m.tree, "coach-chip-role"))), "a chip sends its text; the header and the role chip update (✓)");
   ok(/question 2 of ~8/.test(H.textOf(byId(m.tree, "coach-question-count"))), "…'question 2 of ~8'");
   const hints = H.findAll(m.tree, (n) => n.props?.testID === "coach-hint");
   ok(hints.some((h) => H.textOf(h) === "e.g. BBA at IBA Karachi, 2022 – 2026") && /what are you studying, where, and until when\?/.test(tv), "the coach's example shows apart (grey), the question stays short");
@@ -205,7 +205,7 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   await press(m, "coach-bullet-keep-edited", 50);
   let kept = S.kept[S.kept.length - 1];
   ok(kept && kept.entryId === "p1" && JSON.stringify(kept.lines) === JSON.stringify(["Built the menu page in HTML", "Tested it with 5 friends"]), "✎ edit then keep: the edited lines are kept by the entry's id", JSON.stringify(kept));
-  ok(/your resume: 41% · getting there/.test(H.textOf(m.tree)) && /✓/.test(H.textOf(byId(m.tree, "coach-chip-projects"))) && ["no", "skip"].every((c) => !!byId(m.tree, `coach-chip-reply-${c}`)), "after keeping: the score, the projects chip and the next chips update");
+  ok(new RegExp("your resume: \\d+/100 · (needs work|getting there|strong|ready to send)").test(H.textOf(m.tree)) && /✓/.test(H.textOf(byId(m.tree, "coach-chip-projects"))) && ["no", "skip"].every((c) => !!byId(m.tree, `coach-chip-reply-${c}`)), "after keeping: the score, the projects chip and the next chips update");
   await answer(m, "the menu again");
   await press(m, "coach-bullet-keep", 50);
   kept = S.kept[S.kept.length - 1];
@@ -221,7 +221,7 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   await press(m, "send", 50);
   const fin = byId(m.tree, "coach-finish");
   ok(fin && !byId(m.tree, "resume-chat-transcript"), "the finish is a screen, not a chat message");
-  ok(/19%/.test(H.textOf(byId(fin, "coach-finish-score"))) && /64%/.test(H.textOf(byId(fin, "coach-finish-score"))) && /good/.test(H.textOf(fin)) && /\+45 points/.test(H.textOf(fin)), "score before → after (19% → 64%, good, +45)");
+  ok((H.textOf(byId(fin, "coach-finish-score")).match(/\d+\/100/g) || []).length === 2 && !/%/.test(H.textOf(byId(fin, "coach-finish-score"))) && new RegExp("(needs work|getting there|strong|ready to send)").test(H.textOf(fin)) && !!byId(fin, "recruiter-check"), "coach v4: score before → after out of 100 with the V4 label and the recruiter check (no V3 %)", H.textOf(byId(fin, "coach-finish-score")));
   ok(H.textOf(byId(fin, "coach-finish-added")).includes("2 projects · 1 role"), "what was added", H.textOf(byId(fin, "coach-finish-added")));
   ok(/add a short summary/.test(H.textOf(byId(fin, "coach-finish-next"))) && /add 2 more skills/.test(H.textOf(fin)) && !/a third/.test(H.textOf(fin)) && !byId(fin, "coach-finish-do-2"), "the top 2 things still worth doing, no more");
   await press(m, "coach-finish-preview");

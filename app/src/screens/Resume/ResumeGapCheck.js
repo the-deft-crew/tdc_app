@@ -27,6 +27,7 @@ import PageFillMeter from '../../components/PageFillMeter';
 import TemplateThumb from './studio/TemplateThumb';
 import MissingList from './missing/MissingList';
 import { strengthOf, gated, useScoreOpts } from '../../resume/strength';
+import { v4Of } from '../../resume/scoreV4'; // coach v4: the score shown is V4 (the list below is what is missing)
 import { trackOf, FILL_MAX } from '../../utils/resumeRules';
 import { funnel } from '../../analytics/funnel';
 import { color as T, font as F, MAX_FONT_SCALE as M } from '../../theme/tokens';
@@ -103,7 +104,7 @@ export default function ResumeGapCheck() {
       <ScreenHeader title="check your resume" />
       <ScrollView contentContainerStyle={s.body}>
         <View style={s.scoreRow}>
-          <Text style={s.score} maxFontSizeMultiplier={M} accessibilityLabel={`${scoreOpts.v3 ? 'resume quality' : 'resume strength'} ${report.score} percent`}>{report.score}%</Text>
+          <Text style={s.score} maxFontSizeMultiplier={M} accessibilityLabel={`resume score ${v4Of(resume, withPage ? page : null).score} out of 100, ${v4Of(resume, withPage ? page : null).label}`}>{v4Of(resume, withPage ? page : null).score}</Text>
           <View style={{ flex: 1 }}>
             <Text style={s.h} maxFontSizeMultiplier={M} accessibilityRole="header">{required.length ? `${required.length} ${required.length === 1 ? 'thing' : 'things'} to add` : 'ready'}</Text>
             <Text style={s.muted} maxFontSizeMultiplier={M}>{!required.length ? 'every minimum is met and the page is full.' : blocked ? 'add these to continue. tap "see example" for how.' : 'add these before you download. you can keep editing and pick a template anytime.'}</Text>

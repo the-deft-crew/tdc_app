@@ -228,7 +228,7 @@ const ResumeViewScreen = () => {
       <ScreenHeader title={resumeName(resume)} onBack={() => navigation.goBack()} />
 
       <View style={styles.meta}>
-        <ResumeStrength resume={resume} compact renderRing={renderMetric} style={styles.metric} onGoTo={(step) => navigation.navigate('ResumeBuilder', { resumeId: resume._id, step })} />
+        <ResumeStrength resume={resume} page={livePage || undefined} compact renderRing={renderMetric} style={styles.metric} onGoTo={(step, _key, stepKey) => navigation.navigate('ResumeBuilder', { resumeId: resume._id, step, stepKey })} />
         {v2 && resume?._id && !String(resume._id).startsWith('guest_') ? (
           <PageFillMeter resume={resume} compact renderRing={renderMetric} onPage={setLivePage} style={styles.metric} />
         ) : null}

@@ -137,5 +137,8 @@ global.__DEV__ = false;
   ok(!/CGPA/.test(H.read("app/src/resume/resumeV4.js").match(/education: \{[^\n]*/)[0].replace(/CGPA is optional/, "")), "the education guide doesn't ask for a CGPA");
   const chat = H.read("app/src/screens/Resume/ResumeCoachChat.js");
   ok(/<CompactProgress report=\{compact\}/.test(chat) && /onFix=\{fixer\.run\}/.test(chat) && /"edit with coach" : "build by chatting"/.test(chat), "chat (v4): the compact header with the one-tap fixes; 'edit with coach' once the resume has entries");
+  const view = H.read("app/src/screens/Resume/ViewResume.js");
+  ok(view.includes('testID="view-recruiter-check"') && view.includes("v4.check.verdict, v4.check.reasons && v4.check.reasons[0]") && view.includes("verdictTone(v4.check.verdictKey)"), "resume view: the recruiter check (verdict + the top reason) as one small line under the score");
+  ok(/<RecruiterCheck/.test(H.read("app/src/screens/Resume/v4/ReviewStep.js")), "Review: the full recruiter check is still there");
   done();
 })().catch((e) => { console.error("CRASH", e); process.exit(1); });

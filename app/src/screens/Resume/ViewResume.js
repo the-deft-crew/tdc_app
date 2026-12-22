@@ -21,7 +21,7 @@ import useAction from '../../hooks/useAction';
 import { resumeName, fullName, titleOf } from '../../utils/resumeRules';
 import CompactProgress from './coach/CompactProgress'; // coach polish: the "n fixes" row
 import { useFixRunner } from './coach/ProfessionalCard';
-import { v4Of } from '../../resume/scoreV4';
+import { v4Of, verdictTone } from '../../resume/scoreV4';
 import { TEMPLATES, canonicalTemplate } from '../../services/templateService';
 import useFlag from '../../hooks/useFlag';
 import { COACH_FLAG } from '../../resume/coach';
@@ -259,6 +259,11 @@ const ResumeViewScreen = () => {
           <PageFillMeter resume={resume} compact renderRing={renderMetric} onPage={setLivePage} style={styles.metric} />
         ) : null}
       </View>
+      {v4 && v4.check ? (
+        <Text style={[styles.check, { color: verdictTone(v4.check.verdictKey) }]} numberOfLines={2} maxFontSizeMultiplier={M} testID="view-recruiter-check">
+          {[v4.check.verdict, v4.check.reasons && v4.check.reasons[0] ? v4.check.reasons[0].text : ''].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
       {v4 ? <CompactProgress report={v4} bare onFix={fixer.run} disabled={fixer.busy || busy} testID="view-fixes" /> : null}
       {fixer.card}
       <View style={styles.fileMeta}>
@@ -316,6 +321,7 @@ function SmallAction({ icon, label, onPress, disabled }) {
 }
 
 const styles = StyleSheet.create({
+  check: { fontFamily: F.bodySemi, fontSize: 12.5, lineHeight: 17, paddingHorizontal: 16, marginTop: -2, marginBottom: 6 },
   role: { color: T.textMuted, fontFamily: F.bodySemi, fontSize: 13, paddingHorizontal: 16, marginTop: -6, marginBottom: 6 },
   btnWide: { flex: 0, alignSelf: 'stretch' },
   smallRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },

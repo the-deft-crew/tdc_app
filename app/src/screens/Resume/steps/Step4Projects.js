@@ -74,6 +74,7 @@ export default function renderStep4(ctx) {
               }} style={{ marginRight: 12 }}>
                 <Ionicons name="create-outline" size={20} color={T.ink} />
               </TouchableOpacity>
+              {ctx.renderMove ? ctx.renderMove('projects', item) : null}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={`delete project ${index + 1}`} disabled={removeItem.running} hitSlop={8} onPress={() => confirmRemove('projects', item, 'project', (k) => {
                 if (editingProjIndex === k) { setProjName(''); setProjTech(''); setProjGithub(''); setProjLive(''); setProjDesc(''); setEditingProjIndex(null); }
               })}>

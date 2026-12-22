@@ -8,6 +8,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { v4Of, toneOf } from '../../../resume/scoreV4';
 import RecruiterCheck from './RecruiterCheck';
+import ChatErrorBoundary from '../coach/ChatErrorBoundary';
 
 export { RecruiterCheck };
 import { extraSteps } from '../../../resume/resumeV4';
@@ -47,7 +48,7 @@ export default function ReviewStep({ resume, page, onGoTo, onExtra, onDownload, 
           ))}
         </View>
       </View>
-      <LivePreview resume={resume} templateId={previewTemplate} />
+      <ChatErrorBoundary screen="preview"><LivePreview resume={resume} templateId={previewTemplate} /></ChatErrorBoundary>
       <TouchableOpacity onPress={onDownload} disabled={busy} style={[s.primary, busy && s.off]} accessibilityRole="button" accessibilityLabel="download PDF" testID="review-download">
         <Ionicons name="download-outline" size={18} color={T.ink} />
         <Text style={s.primaryText} maxFontSizeMultiplier={M}>download PDF</Text>

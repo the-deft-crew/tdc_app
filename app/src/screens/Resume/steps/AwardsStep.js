@@ -14,7 +14,7 @@ import { saveList, addOrReplace, removeKey, clean, keyOf } from "./sectionList";
 
 const EMPTY = { title: "", issuer: "", date: "", note: "" };
 
-export default function AwardsStep({ resume, io, registerAdd }) {
+export default function AwardsStep({ resume, io, registerAdd, renderMove = null }) {
   const awards = Array.isArray(resume?.awards) ? resume.awards : [];
   const achievements = (Array.isArray(resume?.achievements) ? resume.achievements : []).filter((a) => String(a || "").trim());
   const [form, setForm] = useState(EMPTY);
@@ -82,6 +82,7 @@ export default function AwardsStep({ resume, io, registerAdd }) {
                 accessibilityLabel={`edit ${award.title}`}
                 style={s.icon}
               ><Ionicons name="create-outline" size={18} color={T.ink} /></Pressable>
+              {renderMove ? renderMove("awards", award) : null}
               <Pressable
                 disabled={!!busy}
                 onPress={() => saveList(io, "awards", removeKey(keyOf(award))).then(() => {

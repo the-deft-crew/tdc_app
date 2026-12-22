@@ -11,6 +11,8 @@ import resumeApi from '../../../api/resumeApi';
 import { styles } from './builderShared';
 
 export default function renderStep7(ctx) {
+  // coach v4: hideOldAi (the v4 assist is on) hides the old "AI skill suggestions": the skill chips below replace it
+  const { hideOldAi = false } = ctx;
   const { addSkill, aiSkills, confirmRemove, currentResume, ensureResume, getTargetRoleFallback, removeItem, renderSkillActions, requireAccount, setSkillInput, skillInput, updateResume } = ctx;
     const items = currentResume?.skills || [];
 
@@ -102,7 +104,7 @@ export default function renderStep7(ctx) {
           </View>
         )}
 
-        {renderSkillActions ? renderSkillActions(suggestionsAction) : suggestionsAction}
+        {hideOldAi ? null : renderSkillActions ? renderSkillActions(suggestionsAction) : suggestionsAction}
         <Text style={styles.skillTipText}>💡 Press Enter or , to add a skill quickly</Text>
       </View>
     );

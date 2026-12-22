@@ -84,12 +84,16 @@ export const profileFacts = async () => data(await client().get("/resume/profile
 // coach v3 round 2: this build can show the v3 chat (before / after cards, the V3 score), so it says so; the server uses
 // v3 only when resumeCoachV3 is also on for the student (older builds don't send it and stay on V2)
 // coach v4 (22 Dec): the app also says coach-v4 (the V4 score in the chat, no AI hiring verdicts anywhere)
-export const RESUME_CLIENT = "coach-v3, coach-v4";
+export const RESUME_CLIENT = "coach-v3, coach-v4, coach-sort"; // coach-sort: the app shows the "here's what i'll add" card and the move buttons
 export const V3_CLIENT_HEADERS = Object.freeze({ "X-Resume-Client": RESUME_CLIENT });
 // coach v4: AI writing help (flag resumeCoachV4): 3 bullet options, 2 summaries, skill chips
 export const assistBullets = async (body) => data(await client().post("/resume/ai/assist/bullets", body, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
 export const assistSummary = async (resumeId, role) => data(await client().post("/resume/ai/assist/summary", { resumeId, role }, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
-export const assistSkills = async (resumeId, role) => data(await client().post("/resume/ai/assist/skills", { resumeId, role }, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
+// coach fix: 10–15 options { suggestions, items: [{ name, group, why }], groups, ai, more }; exclude = the ones already shown ("more")
+export const assistSkills = async (resumeId, role, exclude) => data(await client().post("/resume/ai/assist/skills", { resumeId, role, ...(Array.isArray(exclude) && exclude.length ? { exclude } : {}) }, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
+// coach fix: move a saved entry to another section, or delete it (to: "delete"): from the chat (the chat goes on) or the builder
+export const chatMove = async (resumeId, body) => data(await client().post(`/resume/ai/chat/${resumeId}/move`, body, { headers: V3_CLIENT_HEADERS, timeout: 30000 }));
+export const moveEntry = async (resumeId, body) => data(await client().post(`/resume/ai/move/${resumeId}`, body, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
 export const chatStart = async (resumeId, { topic, entryId, alt, review } = {}) => data(await client().get(`/resume/ai/chat/${resumeId}`, { params: { ...(topic ? { topic } : {}), ...(entryId ? { entryId } : {}), ...(alt ? { alt: 1 } : {}), ...(review ? { review: 1 } : {}) }, headers: V3_CLIENT_HEADERS, timeout: 45000 }));
 export const chatSay = async (resumeId, text) => data(await client().post(`/resume/ai/chat/${resumeId}`, { text }, { headers: V3_CLIENT_HEADERS, timeout: 60000 }));
 export const chatKeep = async (resumeId, body) => data(await client().post(`/resume/ai/chat/${resumeId}/keep`, body, { headers: V3_CLIENT_HEADERS, timeout: 30000 }));

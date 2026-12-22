@@ -11,6 +11,8 @@ import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import resumeApi from '../../../api/resumeApi';
 
 export default function renderStep6(ctx) {
+  // coach v4: hideOldAi (the v4 assist is on) hides the old "Generate with AI": the summary options below replace it
+  const { hideOldAi = false } = ctx;
   const { aiSummary, currentResume, ensureResume, expandedIndustry, getTargetRoleFallback, handleSaveStep6, lastSummaryRef, requireAccount, renderSummaryActions, roleSearchQuery, saveStep6, saveSummaryQuietly, setExpandedIndustry, setRoleSearchQuery, setTargetSummary, targetSummary, toggleRole, updateResume } = ctx;
     const selectedRoles = currentResume?.targetJobs || [];
 
@@ -155,7 +157,7 @@ export default function renderStep6(ctx) {
           onBlur={saveSummaryQuietly}
         />
 
-        {renderSummaryActions ? renderSummaryActions(generateAction) : generateAction}
+        {hideOldAi ? null : renderSummaryActions ? renderSummaryActions(generateAction) : generateAction}
 
         <TouchableOpacity
           style={[styles.yellowButton, styles.summarySave]}

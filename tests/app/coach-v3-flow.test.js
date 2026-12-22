@@ -11,7 +11,7 @@ const ok = (c, l, x = "") => { c ? passed++ : failed++; console.log(`${c ? "ok  
 const read = (rel) => fs.readFileSync(path.join(APP, rel), "utf8");
 
 const chat = read("app/src/screens/Resume/ResumeCoachChat.js");
-ok(/m\.card && m\.card\.section === "known"/.test(chat) && /testID="chat-card-known"/.test(chat), "the known card renders on its own (not as \"added to …\")");
+ok(/m\.card && (?:typeof m\.card === "object" && )?m\.card\.section === "known"/.test(chat) && /testID="chat-card-known"/.test(chat), "the known card renders on its own (not as \"added to …\")");
 ok(/navigation\.navigate\("ResumeBuilder", \{ resumeId, stepKey: it\.step \}\)/.test(chat) && /accessibilityLabel=\{`edit \$\{it\.label\}`\}/.test(chat), "each known item has an edit that opens its builder step");
 ok(/onPress=\{\(\) => send\("finish"\)\}/.test(chat) && /testID="chat-finish"/.test(chat), "a finish button sends \"finish\" (the server confirms first)");
 ok(/setNotApplicable\(Array\.isArray\(d\.notApplicable\)/.test(chat) && /testID="chat-not-applicable"/.test(chat) && /not applicable: /.test(chat), "not-applicable items are shown apart, from the server's list");
@@ -21,7 +21,7 @@ ok(!/console\.log\(/.test(chat), "no console logging in the chat");
 const strength = read("app/src/resume/strength.js");
 const calls = ["chatStart", "chatSay", "chatKeep", "chatNext"].map((n) => (strength.match(new RegExp(`export const ${n} = [^\\n]+`)) || [""])[0]);
 ok(calls.every((c) => /headers: V3_CLIENT_HEADERS/.test(c)), "every coach call (open, answer, keep, next) sends X-Resume-Client: coach-v3", calls.join(" | "));
-ok(/RESUME_CLIENT = "coach-v3, coach-v4"/.test(strength) && /V3_CLIENT_HEADERS = Object\.freeze\(\{ "X-Resume-Client": RESUME_CLIENT \}\)/.test(strength), "…the header value is coach-v3 (and coach-v4)");
+ok(/RESUME_CLIENT = "coach-v3, coach-v4, coach-sort"/.test(strength) && /V3_CLIENT_HEADERS = Object\.freeze\(\{ "X-Resume-Client": RESUME_CLIENT \}\)/.test(strength), "…the header value is coach-v3 (and coach-v4)");
 const server = read("app/src/config/server.js");
 ok(/process\.env\.EXPO_PUBLIC_API_URL \|\| "https:\/\/the-deft-crew-production\.up\.railway\.app"/.test(server), "the app talks to EXPO_PUBLIC_API_URL, else the live server");
 

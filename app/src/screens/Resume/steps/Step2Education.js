@@ -70,6 +70,7 @@ export default function renderStep2(ctx) {
               }} style={{ marginRight: 12 }}>
                 <Ionicons name="create-outline" size={20} color={T.ink} />
               </TouchableOpacity>
+              {ctx.renderMove ? ctx.renderMove('education', item) : null}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={`delete education ${index + 1}`} disabled={removeItem.running} hitSlop={8} onPress={() => confirmRemove('education', item, 'education', (k) => {
                 if (editingEduIndex === k) { setEduDegree(''); setEduField(''); setEduInstitution(''); setEduGpa(''); setEduSemester(''); setEduStartDate(''); setEduEndDate(''); setEduCurrent(false); setEditingEduIndex(null); }
               })}>

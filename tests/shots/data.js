@@ -132,6 +132,33 @@ const ASSIST = {
 };
 const NOTES = { type: ["your notes for the AI", "ran the society instagram, more people came to our events"] };
 const V4UX = (resume) => ({ progress: { score: 30, label: "needs work", sections: SECTIONS(["role", "education"]), question: { n: 3, of: 8, extended: false } }, tips: TIPS.slice(0, 2), chips: [], resume });
+
+// coach fix (22 Dec): each answer in the right section, made-up data only
+const SORT = { ...JSON.parse(JSON.stringify(V4Q)), _id: "srt",
+  projects: [{ _id: "p1", name: "Cafe business plan", description: "A marketing plan for a campus cafe" }, { _id: "p9", name: "Shopify store for a family business", description: "Built a Shopify store for my cousin's clothing brand", technologies: ["Shopify", "Canva"], achievements: ["Built the store and set up the theme, product pages and payments", "Got 30 orders in the first month"] }],
+};
+const ASKED_CERT = { from: "tdc", text: "any course or certificate you've done? e.g. Google Digital Marketing on Coursera" };
+const SORT_MOVED = [...C_START, { from: "me", text: "Marketing intern" }, ASKED_CERT,
+  { from: "me", text: "I built a Shopify store for my cousin's clothing brand, set up the theme, product pages and payments, and it got 30 orders in the first month" },
+  { from: "tdc", text: "that sounds like a project, so i saved it in projects.", card: { section: "projects", field: "projects", entryId: "p9", moved: true, note: "saved in projects, not certificates", title: "Shopify store for a family business", lines: ["Built the store and set up the theme, product pages and payments", "Got 30 orders in the first month"] } },
+  ASKED_CERT];
+const SORT_CONFIRM = [...C_START, { from: "me", text: "Marketing intern" }, { from: "tdc", text: "are you part of any society, club or team at uni?" },
+  { from: "me", text: "maine ek shopify store banaya cousin ke liye, 30 orders aaye" },
+  { from: "tdc", text: "Shopify store for my cousin", card: { confirm: true, section: "projects", title: "Shopify store for my cousin", text: "maine ek shopify store banaya cousin ke liye, 30 orders aaye", lines: ["Built a Shopify store for a family business", "Got 30 orders"] } }];
+const SORT_UNCLEAR = [...C_START, { from: "me", text: "Marketing intern" }, ASKED_CERT, { from: "me", text: "Python" },
+  { from: "tdc", text: "is Python a course you did, a project, or a skill?" }];
+const SORT_SKILLS = [...C_START, { from: "me", text: "Web developer" }, { from: "tdc", text: "which skills do you have? pick from these, or type your own." }];
+const SKILL_ITEMS = { suggestions: [], ai: true, more: true, items: [
+  ["HTML", "technical", "used in Portfolio site"], ["CSS", "technical", "used in Portfolio site"], ["JavaScript", "technical", "web development roles ask for it"], ["React", "technical", "web development roles ask for it"],
+  ["Responsive Design", "technical", "web development roles ask for it"], ["REST APIs", "technical", "web development roles ask for it"], ["Node.js", "technical", "web development roles ask for it"],
+  ["Git", "tools", "web development roles ask for it"], ["GitHub", "tools", "where your code lives"], ["Figma", "tools", "for page designs"], ["Tailwind CSS", "tools", "common in web jobs"],
+  ["Teamwork", "soft", "group projects"], ["Communication", "soft", "every role asks for it"], ["Debugging", "technical", "fixing what breaks"],
+].map(([name, group, why]) => ({ name, group, why })) };
+const WEBDEV = { ...JSON.parse(JSON.stringify(V4Q)), _id: "wdv", targetJobs: [{ jobTitle: "Web developer" }], education: [{ _id: "e1", institution: "Sample University", degree: "BS Computer Science", startDate: "2022-09-01T00:00:00.000Z", endDate: "2026-06-01T00:00:00.000Z" }],
+  projects: [{ _id: "p1", name: "Portfolio site", description: "My portfolio in HTML and CSS", technologies: ["HTML", "CSS"] }], skills: [] };
+const WRONG_CERT = { ...JSON.parse(JSON.stringify(V4Q)), _id: "wrc", certifications: [{ _id: "c1", name: "Shopify store for my cousin", issuer: "Shopify" }, { _id: "c2", name: "Google Digital Marketing", issuer: "Coursera" }] };
+const WRONG_MOVED = { ...JSON.parse(JSON.stringify(WRONG_CERT)), certifications: [WRONG_CERT.certifications[1]], projects: [...V4Q.projects, { _id: "c1", name: "Shopify store for my cousin", technologies: ["Shopify"] }] };
+const SORT_UX = (extra = {}) => ({ ...V4UX(), v4: { score: 33, label: "needs work", labelKey: "needs_work", parts: [], top: [], caps: [], page: null, check: null }, ...extra });
 const BROWSER = {
   
   "v4-role": { screen: "ResumeBuilder", params: { resumeId: "v4q" }, resumes: [V4Q] },
@@ -146,6 +173,13 @@ const BROWSER = {
   "v4-review-quarter": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "review" }, resumes: [V4Q] },
   "v4-review-strong": { screen: "ResumeBuilder", params: { resumeId: "v4s", stepKey: "review" }, resumes: [V4S] },
   "v4-awards": { screen: "ResumeBuilder", params: { resumeId: "v4q", stepKey: "awards" }, resumes: [V4Q] },
+  "sort-moved": { screen: "ResumeCoachChat", params: { resumeId: "srt" }, resumes: [SORT], chat: { all: SORT_MOVED, extra: SORT_UX() } },
+  "sort-confirm": { screen: "ResumeCoachChat", params: { resumeId: "srt" }, resumes: [SORT], chat: { all: SORT_CONFIRM, extra: SORT_UX() } },
+  "sort-unclear": { screen: "ResumeCoachChat", params: { resumeId: "srt" }, resumes: [SORT], chat: { all: SORT_UNCLEAR, extra: SORT_UX({ chips: ["a course or certificate", "a project", "a skill"] }) } },
+  "sort-chat-skills": { screen: "ResumeCoachChat", params: { resumeId: "wdv" }, resumes: [WEBDEV], assist: { skills: SKILL_ITEMS }, chat: { all: SORT_SKILLS, extra: SORT_UX({ state: { topic: "skills" } }) } },
+  "sort-builder-skills": { screen: "ResumeBuilder", params: { resumeId: "wdv", stepKey: "skills" }, resumes: [WEBDEV], assist: { ...ASSIST, skills: SKILL_ITEMS } },
+  "sort-builder-move": { screen: "ResumeBuilder", params: { resumeId: "wrc", stepKey: "certifications" }, resumes: [WRONG_CERT], moved: WRONG_MOVED },
+  "sort-boundary": { screen: "BoundaryShot", params: {}, resumes: [V4Q] },
   "v4-chat": { screen: "ResumeCoachChat", params: { resumeId: "v4q" }, resumes: [V4Q], chat: { all: C_START, extra: V4UX() } },
 
   "templates-tab": { screen: "TemplateStudio", params: { resumeId: "m18" }, resumes: [M18] },
@@ -179,6 +213,14 @@ const SCENES = [
   { id: "v4-review-quarter", file: "v4-10-review-quarter-page", title: "coach v4: Review of a ¼-page resume (score ≤35, likely rejected, breakdown)", height: 3400 },
   { id: "v4-review-strong", file: "v4-11-review-strong-fresher", title: "coach v4: Review of a strong fresher (ready to send, likely shortlisted)", height: 3400 },
   { id: "v4-awards", file: "v4-12-extra-awards", title: "coach v4: an extra section opened from Review", height: 1400 },
+  { id: "sort-moved", file: "fix-01-project-at-cert-question-moved", title: "coach fix: a project told at the certificate question is saved in Projects (note + edit / move / undo), then the certificate question again", height: 1500, scroll: 4000 },
+  { id: "sort-confirm", file: "fix-02-confirm-card-roman-urdu", title: "coach fix: medium confidence: \"here's what i'll add\" (save / edit / move), Roman Urdu in", height: 1400, scroll: 4000 },
+  { id: "sort-unclear", file: "fix-03-unclear-buttons", title: "coach fix: unclear (\"Python\"): buttons to say where it goes", height: 1300, scroll: 4000 },
+  { id: "sort-chat-skills", file: "fix-04-chat-skill-chips-grouped", title: "coach fix: skills in the chat: 14 chips grouped Technical / Tools / Soft skills, a why each, add selected, more", height: 1900, scroll: 4000, steps: [{ click: "HTML" }, { click: "Git" }] },
+  { id: "sort-builder-skills", file: "fix-05-builder-skill-chips", title: "coach fix: the builder's skills step: the same grouped chips (old AI button hidden)", height: 2000 },
+  { id: "sort-builder-move", file: "fix-06-builder-move-picker", title: "coach fix: an old wrong certificate in the builder: edit / move / delete; move opens the section picker", height: 1600, steps: [{ click: "move Shopify store for my cousin to another section", wait: 400 }] },
+  { id: "sort-builder-move", file: "fix-07-builder-moved-to-projects", title: "coach fix: after move → a project: gone from certificates (the projects step shows it; the score updates)", height: 1600, steps: [{ click: "move Shopify store for my cousin to another section", wait: 400 }, { click: "move to a project", wait: 600 }] },
+  { id: "sort-boundary", file: "fix-08-error-boundary", title: "coach fix: if a part of the chat or preview breaks: \"something went wrong. your data is safe.\" + try again", height: 900 },
   { id: "v4-chat", file: "v4-13-chat-v4-score", title: "coach v4: the chat header with the V4 score, label and recruiter check", height: 1100 },
 
   { id: "templates-tab", file: "09-templates-tab-with-banner", title: "the template step: templates always open, 'missing (18)' tab, the banner", measure: M18, height: 1300 },

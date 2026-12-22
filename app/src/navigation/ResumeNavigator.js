@@ -19,7 +19,7 @@ import ResumeShareScreenBase from "../screens/Resume/ResumeShare";
 import ResumeStudioScreenBase from "../screens/Resume/ResumeStudio";
 import ResumeImportReviewScreen from "../screens/Resume/ResumeImportReview";
 import ResumeStartScreen from "../screens/Resume/ResumeStart"; // P3-1 (resumeV2): how a new resume starts
-import ResumeCoachChatScreen from "../screens/Resume/ResumeCoachChat"; // P3b (resumeCoach): build it by chatting
+import ResumeCoachChatScreen from "../screens/Resume/CoachChatScreen"; // P3b (resumeCoach): build it by chatting; feat/coach-agent: the agent when coachAgent is on
 import ResumeFeedbackScreen from "../screens/Resume/ResumeFeedback"; // P3d (resumeFeedback): recruiter-style feedback
 // The cover letter + LinkedIn screen (r7, screens/Resume/ResumeWriter.js) is not registered: nothing opens it since
 // its dashboard shortcut was removed (13 Dec). The file is kept. To bring it back: import it here, register it in this

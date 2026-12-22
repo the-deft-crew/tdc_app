@@ -9,6 +9,7 @@ import ResumeStart from "../../app/src/screens/Resume/ResumeStart";
 import ResumeImportReview from "../../app/src/screens/Resume/ResumeImportReview";
 import ResumeBuilder from "../../app/src/screens/Resume/ResumeBuilder";
 import ResumeCoachChat from "../../app/src/screens/Resume/ResumeCoachChat";
+import AgentChat from "../../app/src/screens/Resume/AgentChat"; // feat/coach-agent
 import ResumeGapCheck from "../../app/src/screens/Resume/ResumeGapCheck";
 import TemplateStudio from "../../app/src/screens/Resume/studio/TemplateStudio";
 import ViewResume from "../../app/src/screens/Resume/ViewResume";
@@ -20,7 +21,7 @@ const polishTips = (r) => (scoreV4(r).fixes || []).map((f) => ({ key: null, text
 // coach fix: the error screen, shown by a part that throws while it renders (the real boundary, nothing else faked)
 function Boom() { throw new TypeError("shot"); }
 const BoundaryShot = () => <ChatErrorBoundary screen="chat"><Boom /></ChatErrorBoundary>;
-const SCREENS = { BoundaryShot, ResumeStart, ResumeImportReview, ResumeBuilder, ResumeCoachChat, ResumeGapCheck, TemplateStudio, ViewResume };
+const SCREENS = { BoundaryShot, AgentChat, ResumeStart, ResumeImportReview, ResumeBuilder, ResumeCoachChat, ResumeGapCheck, TemplateStudio, ViewResume };
 window.__errors = [];
 window.addEventListener("error", (e) => window.__errors.push(String(e.message)));
 
@@ -48,9 +49,19 @@ window.__start = (id) => {
     resumes: sc.resumes,
     micDenied: !!sc.micDenied,
     page: window.__measured,
-    api: async (method, url) => {
+    api: async (method, url, body) => {
       // coach v4: the AI writing help answers from the scene (mock options, no AI)
       // coach fix: the builder's "move to another section" answers with the scene's moved resume
+      // feat/coach-agent: the agent answers from the scene (start, say by text or "*", choice by value, skill, undo, edit)
+      if (/\/resume\/ai\/agent\//.test(url) && sc.agent) {
+        const A = sc.agent; const r = (x) => ({ data: { data: x ? { ...x, v4: x.resume ? scoreV4(x.resume) : undefined } : null } });
+        if (method === "get") return r(A.start);
+        if (/\/undo$/.test(url)) return r(A.undo);
+        if (/\/edit$/.test(url)) return r(A.edit);
+        if (body && body.choice) return r((A.choice || {})[body.choice.value]);
+        if (body && body.skill) return r(A.skill);
+        return r((A.say || {})[body && body.text] || (A.say || {})["*"]);
+      }
       if (/\/resume\/ai\/transcribe$/.test(url)) return { data: { data: { text: sc.transcribe || "", lang: "ur" } } }; // fix/coach-input
       if (/\/resume\/ai\/move\//.test(url) && sc.moved) return { data: { data: { resume: sc.moved, moved: {}, v4: null } } };
       if (/\/resume\/ai\/assist\//.test(url) && sc.assist) return { data: { data: sc.assist[url.split("/").pop()] || null } };

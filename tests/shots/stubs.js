@@ -40,7 +40,7 @@ export const WebView = ({ onMessage, injectedJavaScript, style, source }) => {
     const k = st.width / 794;
     return (
       <View style={[style, { overflow: "hidden", backgroundColor: "#fff" }]}>
-        {React.createElement("iframe", { srcDoc: source.html.replace("<style>", "<style>@media screen { html { background: #fff !important; } body { padding: 0 !important; } .page { box-shadow: none !important; margin: 0 !important; } }"), title: "resume", style: { width: 794, height: 1123, border: 0, transform: `scale(${k})`, transformOrigin: "0 0", pointerEvents: "none" } })}
+        {React.createElement("iframe", { srcDoc: source.html.replace("<style>", "<style>@media screen { html { background: #fff !important; } body { padding: 0 !important; } .page { box-shadow: none !important; margin: 0 !important; } }"), title: "resume", style: { width: 794, height: 1123, flexShrink: 0, border: 0, transform: `scale(${k})`, transformOrigin: "0 0", pointerEvents: "none" } })}
       </View>
     );
   }

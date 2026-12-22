@@ -194,6 +194,32 @@ const WEBDEV = { ...JSON.parse(JSON.stringify(V4Q)), _id: "wdv", targetJobs: [{ 
 const WRONG_CERT = { ...JSON.parse(JSON.stringify(V4Q)), _id: "wrc", certifications: [{ _id: "c1", name: "Shopify store for my cousin", issuer: "Shopify" }, { _id: "c2", name: "Google Digital Marketing", issuer: "Coursera" }] };
 const WRONG_MOVED = { ...JSON.parse(JSON.stringify(WRONG_CERT)), certifications: [WRONG_CERT.certifications[1]], projects: [...V4Q.projects, { _id: "c1", name: "Shopify store for my cousin", technologies: ["Shopify"] }] };
 const SORT_UX = (extra = {}) => ({ ...V4UX(), v4: { score: 33, label: "needs work", labelKey: "needs_work", parts: [], top: [], caps: [], page: null, check: null }, ...extra });
+// feat/coach-agent: the agent chat (made-up data; the server's answers are the scene's own, no AI)
+const AG = { _id: "agt", template: "modern_ats", settings: { track: "fresher" }, targetJob: { jobTitle: "Backend Developer" },
+  personalInfo: { firstName: "Sana", lastName: "Example", email: "sana.example@example.com", phone: "+92 300 0000000", city: "Hyderabad" },
+  education: [{ _id: pid(40), institution: "Mehran University", degree: "BE Software Engineering", startDate: "2021-09-01T00:00:00.000Z", endDate: "2025-06-01T00:00:00.000Z" }],
+  projects: [{ _id: pid(41), name: "Hisaab", technologies: ["Flutter", "SQLite"], bullets: ["Built an expense tracker for students with Flutter and SQLite", "Added monthly spending charts used by 200 students"] }],
+  workExperience: [], activities: [], volunteering: [], certifications: [], awards: [], languages: [], skills: ["Flutter", "Node.js", "SQL"].map((name) => ({ name })) };
+const AG_JOB1 = { ...AG, workExperience: [{ _id: pid(42), company: "tdc", position: "Backend Intern", draft: true, achievements: [] }] };
+const AG_JOB2 = { ...AG, workExperience: [{ _id: pid(42), company: "tdc", position: "Backend Intern", achievements: ["Handled the REST APIs for the student app", "Built the admin dashboard for the support team"] }] };
+const agCard = (kind, label, field, id, title) => ({ kind, label, field, entryId: id, title, section: field === "workExperience" ? "experience" : field });
+const AG_HELLO = { from: "tdc", agent: true, text: "Hi! Tell me about anything for your resume: a project, a job, your skills, or ask me what's missing. You can type or speak in English, Urdu, Sindhi or Roman Urdu." };
+const AG_MULTI = [AG_HELLO,
+  { from: "me", agent: true, text: "I worked at tdc" },
+  { from: "tdc", agent: true, text: "Nice! I added tdc under experience. What was your role there?", changes: [agCard("added", "added tdc (job)", "workExperience", pid(42), "tdc")], turn: 1 },
+  { from: "me", agent: true, text: "I was a backend intern" },
+  { from: "tdc", agent: true, text: "Got it: Backend Intern. What did you do there?", changes: [agCard("updated", "updated tdc (1 more detail)", "workExperience", pid(42), "tdc")], turn: 2 }];
+const AG_REAL = (() => {
+  const r = JSON.parse(JSON.stringify(POL));
+  const legal = { ...r.projects[0], technologies: ["MERN", "RAG", "React", "Node.js", "MongoDB"], bullets: ["Built Legalsahulat, a legal help website on the MERN stack", "Added a RAG chatbot that answers from Pakistani law documents"] };
+  legal.description = legal.bullets.join("\n");
+  const raftar = { ...r.projects[2], needsFix: false, technologies: ["React Native", "Firebase"], bullets: ["Built Raftar, a ride booking app for students in React Native", "Set up live ride requests with Firebase"] };
+  raftar.description = raftar.bullets.join("\n");
+  r.projects = [legal, raftar];
+  r.workExperience = [{ ...r.workExperience[0], startDate: "2024-03-01T00:00:00.000Z" }];
+  return r;
+})();
+
 const BROWSER = {
   
   "v4-role": { screen: "ResumeBuilder", params: { resumeId: "v4q" }, resumes: [V4Q] },
@@ -243,6 +269,20 @@ const BROWSER = {
   "input-mid": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_MID, extra: UX(38, "getting started", ["role", "education"], 4, { chips: ["skip"] }) }, transcribe: "میں نے اپنی یونیورسٹی کے داخلہ دفتر کے لیے ایک ویب سائٹ بنائی جس پر طلبہ آن لائن فارم بھر سکتے ہیں۔" },
   "input-denied": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_MID, extra: UX(38, "getting started", ["role", "education"], 4, { chips: ["skip"] }) }, micDenied: true },
   "coach-finish": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_BULLET, extra: { ...UX(66, "good", ["role", "education", "projects", "summary"], 8), done: true, messages: [{ from: "tdc", text: "done!" }], finish: { before: 19, after: 66, beforeLabel: "getting started", afterLabel: "good", added: [{ section: "education", n: 1 }, { section: "projects", n: 2 }, { section: "summary", n: 1 }], next: [TIPS[2], TIPS[3]] } } } },
+  // feat/coach-agent
+  "agent-start": { screen: "AgentChat", params: { resumeId: "agt" }, resumes: [AG], agent: { start: { messages: [AG_HELLO], buttons: [], working: null, resume: AG },
+    say: { "suggest skills": { messages: [{ from: "me", agent: true, text: "suggest skills" }, { from: "tdc", agent: true, text: "For a Backend Developer, these fit what you've built. Tap the ones you have.", next: "then tell me about an internship or a job" }], changes: [], buttons: ["Express", "MongoDB", "REST APIs", "Git", "Docker", "PostgreSQL"].map((x) => ({ label: x, value: x, action: "skill" })), resume: AG } } } },
+  "agent-multi": { screen: "AgentChat", params: { resumeId: "agt" }, resumes: [AG_JOB1], agent: { start: { messages: AG_MULTI, buttons: [], working: { field: "workExperience", section: "experience", entryId: pid(42), title: "tdc" }, resume: AG_JOB1 },
+    say: { "*": { messages: [{ from: "me", agent: true, text: "I handled APIs and also built the admin dashboard" }, { from: "tdc", agent: true, text: "Added both to your tdc internship, written as resume lines.", next: "when did you work there? (e.g. 2024 to 2025)", changes: [agCard("updated", "updated tdc (2 more details)", "workExperience", pid(42), "tdc")], turn: 3 }], changes: [{}], buttons: [], turn: 3, working: { field: "workExperience", section: "experience", entryId: pid(42), title: "tdc" }, resume: AG_JOB2 } } } },
+  "agent-real": { screen: "AgentChat", params: { resumeId: "pol" }, resumes: [AG_REAL], agent: { start: { messages: [AG_HELLO,
+      { from: "me", agent: true, text: "fix the problems on my resume. raftar is a ride booking app in react native with firebase, and i started at tdc in march 2024" },
+      { from: "tdc", agent: true, text: "Done: the two Legalsahulat entries are one now, Raftar has real lines, and your tdc internship has its start date.", next: "add a number to one Raftar line (how many students used it?)",
+        changes: [agCard("merged", "merged Legalsahulat entries into one", "projects", POL.projects[0]._id, "Legalsahulat"), agCard("rewritten", "rewrote Raftar", "projects", POL.projects[2]._id, "Raftar"), agCard("updated", "updated tdc company (1 more detail)", "workExperience", POL.workExperience[0]._id, "tdc company")], turn: 4 }],
+    buttons: [], working: null, resume: AG_REAL },
+    undo: { messages: [{ from: "tdc", agent: true, text: "Undone. Your resume is back the way it was before that change." }], undone: 4, resume: POL } } },
+  "agent-choice": { screen: "AgentChat", params: { resumeId: "agt" }, resumes: [AG], agent: { start: { messages: [AG_HELLO], buttons: [], working: null, resume: AG },
+    say: { "*": { messages: [{ from: "me", agent: true, text: "I made a dashboard at tdc", input: "voice" }, { from: "tdc", agent: true, text: "Was the dashboard part of a job or internship at tdc, or your own project?" }], changes: [], turn: null, working: null, resume: AG,
+      buttons: [{ label: "a job", value: "experience", action: "choice", id: "s2" }, { label: "a project", value: "projects", action: "choice", id: "s2" }] } } } },
 };
 const SCENES = [
   { id: "v4-role", file: "v4-01-role", title: "coach v4: step 1, the job you want (why it matters, page bar, V4 score)", height: 1200 },
@@ -299,5 +339,13 @@ const SCENES = [
   { id: "input-mid", file: "input-4-language-chip", title: "coach input: the voice language chip (English / اردو / سنڌي)", scroll: 4000, steps: [{ click: "voice language", wait: 400 }] },
   { id: "input-mid", file: "input-5-urdu-result-rtl", title: "coach input: Urdu chosen, the words in the box, right-aligned (not sent)", scroll: 4000, steps: [{ click: "voice language", wait: 300 }, { click: "speak in Urdu", wait: 300 }, { click: "answer by talking", wait: 1500 }, { click: "stop recording", wait: 900 }] },
   { id: "input-denied", file: "input-6-mic-not-allowed", title: "coach input: mic not allowed (one line + open settings)", scroll: 4000, steps: [{ click: "answer by talking", wait: 500 }] },
+  // feat/coach-agent: the agent chat
+  { id: "agent-start", file: "agent-1-start-preview-chips", title: "coach agent: the greeting, the live preview (page + score) and the 5 chips; no step", height: 1100 },
+  { id: "agent-multi", file: "agent-2-multi-message-entry", title: "coach agent: one job told across messages: added tdc, updated tdc (1 more detail), then (2 more details); 'working on: tdc'", height: 1500, steps: [{ type: ["your answer", "I handled APIs and also built the admin dashboard"] }, { click: "send", wait: 700 }] },
+  { id: "agent-real", file: "agent-3-changes-card", title: "coach agent: the changes card (merged, rewrote, updated) with Undo and Edit", height: 1300 },
+  { id: "agent-real", file: "agent-4-undo", title: "coach agent: after Undo: the card says undone, the resume is back", height: 1300, steps: [{ click: "undo these changes", wait: 700 }] },
+  { id: "agent-choice", file: "agent-5-job-or-project-buttons", title: "coach agent: 'I made a dashboard at tdc' (spoken): a job or a project? two buttons, nothing saved yet", height: 1100, steps: [{ type: ["your answer", "I made a dashboard at tdc"] }, { click: "send", wait: 700 }] },
+  { id: "agent-multi", file: "agent-6-live-preview-open", title: "coach agent: the live preview opened: the page with the new job", height: 1300, steps: [{ type: ["your answer", "I handled APIs and also built the admin dashboard"] }, { click: "send", wait: 700 }, { click: "see your resume", wait: 1500 }] },
+  { id: "agent-start", file: "agent-7-skill-chips", title: "coach agent: 'suggest skills': tap the ones you have (no AI on the tap)", height: 1100, steps: [{ click: "answer: suggest skills", wait: 700 }] },
 ];
 module.exports = { M18, SCENES, BROWSER, THIN, STRONG, UPLOADED, PROFILE, FRESH, CHAT };

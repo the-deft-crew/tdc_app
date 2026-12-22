@@ -9,6 +9,7 @@ import { INDUSTRIES, styles } from './builderShared';
 import { Ionicons } from '@expo/vector-icons';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import resumeApi from '../../../api/resumeApi';
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep6(ctx) {
   // coach v4: hideOldAi (the v4 assist is on) hides the old "Generate with AI": the summary options below replace it
@@ -79,7 +80,7 @@ export default function renderStep6(ctx) {
     return (
       <View style={styles.formContainer}>
         <Text style={styles.inputLabel}>Search roles or type a custom role & press Enter...</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="Search roles..."
           placeholderTextColor={T.textFaint}
@@ -147,7 +148,7 @@ export default function renderStep6(ctx) {
         </View>
 
         <Text style={[styles.inputLabel, { marginTop: 24 }]}>professional summary</Text>
-        <TextInput
+        <EnglishField
           style={[styles.textInput, styles.summaryTextarea]}
           multiline
           placeholder="Your professional summary will appear here after generation, or type manually..."

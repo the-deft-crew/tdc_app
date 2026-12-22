@@ -56,7 +56,9 @@ const norm = (s) => s.replace(/\r\n/g, "\n");
     ok(/\.entry \{[^}]*break-inside: avoid; page-break-inside: avoid;/.test(html) && /h2 \{[^}]*break-after: avoid/.test(html), `${t.name}: an entry is never split, a heading never ends a page`);
     ok((html.match(/class="entry"/g) || []).length === 14 + 1, `${t.name}: every experience / education item is one entry block`);
     ok(!/<script>alert/.test(html) && /&lt;script&gt;/.test(html), `${t.name}: text is escaped (a typed '<script>' is just text)`);
-    ok(/dir="auto"[^>]*>[^<]*اردو/.test(html) || /اردو ٹائپنگ/.test(html), `${t.name}: Urdu text kept, with dir=auto`);
+    // fix/coach-input (owner, 22 Dec): the resume is always English: a skill typed in Urdu is left out (the builder
+    // offers "tap to translate", the score shows the fix); the English skills are printed
+    ok(!/[\u0600-\u06FF]/.test(html.replace(/<style[\s\S]*?<\/style>/g, "")) && /MS Excel/.test(html), `${t.name}: Urdu text left out (the resume is English), the English skills printed`);
     ok(/ENDMARK13/.test(html) && /Cricket and debate club/.test(html) && /3\.6\/4\.0/.test(html), `${t.name}: bullets, other notes and the grade as written are printed`);
   }
   ok(tpl.formatDate("2023-06-01T00:00:00.000Z") === "Jun 2023" && tpl.formatDate("Jun 2023") === "Jun 2023" && tpl.formatDate("2025") === "2025", "dates: ISO -> 'Jun 2023'; typed dates stay as typed (no 'Invalid Date')");

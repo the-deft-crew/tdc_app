@@ -10,6 +10,7 @@ import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
 import resumeApi from '../../../api/resumeApi';
 import { techOf, linesOfEntry } from '../../../utils/entryMatch'; // coach polish: no tech that is the project itself ("Raftar")
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep4(ctx) {
   // coach v4: hideOldAi (resumeCoachV4 on) hides the old "ai enhance": "Improve with AI" replaces it
@@ -95,7 +96,7 @@ export default function renderStep4(ctx) {
         </Text>
 
         <Text style={styles.inputLabel}>project name</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. AI Resume Builder"
           placeholderTextColor={T.textFaint}
@@ -104,7 +105,7 @@ export default function renderStep4(ctx) {
         />
 
         <Text style={styles.inputLabel}>tech stack</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. React, Next.js, OpenAI, TailwindCSS, PostgreSQL"
           placeholderTextColor={T.textFaint}
@@ -113,7 +114,7 @@ export default function renderStep4(ctx) {
         />
 
         <Text style={styles.inputLabel}>GitHub url</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="github.com/user/project"
           placeholderTextColor={T.textFaint}
@@ -123,7 +124,7 @@ export default function renderStep4(ctx) {
         />
 
         <Text style={styles.inputLabel}>live url</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="project.vercel.app"
           placeholderTextColor={T.textFaint}
@@ -141,7 +142,7 @@ export default function renderStep4(ctx) {
             </TouchableOpacity>
           )}
         </View>
-        <TextInput
+        <EnglishField
           style={[styles.textInput, styles.summaryTextarea]}
           multiline
           placeholder="What did you build? What problem did it solve? What was the impact?"

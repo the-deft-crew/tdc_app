@@ -9,6 +9,7 @@ import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { defaultResumeName } from '../../../utils/resumeRules';
 import { styles } from './builderShared';
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep1(ctx) {
   const { buildLiveResume, currentResume, fieldError, handleAutoFillUpload, handleSaveStep1, pEmail, pGithub, pLinkedin, pLocation, pName, pPhone, pPortfolio, pTitle, resumeNameInput, savePersonalQuietly, saveResumeName, saveStep1, setPEmail, setPGithub, setPLinkedin, setPLocation, setPName, setPPhone, setPPortfolio, setPTitle, setPreviewTemplateId, setPreviewVisible, setResumeNameInput } = ctx;
@@ -34,7 +35,7 @@ export default function renderStep1(ctx) {
         </View>
 
         <Text style={styles.inputLabel}>full name *</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. John Doe"
           placeholderTextColor={T.textFaint}
@@ -46,7 +47,7 @@ export default function renderStep1(ctx) {
         {fieldError('name')}
 
         <Text style={styles.inputLabel}>title (like &quot;HR Intern&quot;)</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder="e.g. Senior Software Engineer"
           placeholderTextColor={T.textFaint}
@@ -58,7 +59,7 @@ export default function renderStep1(ctx) {
         <View style={styles.inputGridRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.inputLabel}>email</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="john@example.com"
               placeholderTextColor={T.textFaint}
@@ -71,7 +72,7 @@ export default function renderStep1(ctx) {
           </View>
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.inputLabel}>phone</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="+92 301 0000000"
               placeholderTextColor={T.textFaint}
@@ -88,7 +89,7 @@ export default function renderStep1(ctx) {
         <View style={styles.inputGridRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.inputLabel}>city</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="Karachi, Pakistan"
               placeholderTextColor={T.textFaint}
@@ -99,7 +100,7 @@ export default function renderStep1(ctx) {
           </View>
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.inputLabel}>LinkedIn profile</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="linkedin.com/in/johndoe"
               placeholderTextColor={T.textFaint}
@@ -114,7 +115,7 @@ export default function renderStep1(ctx) {
         <View style={styles.inputGridRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.inputLabel}>GitHub profile</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="github.com/johndoe"
               placeholderTextColor={T.textFaint}
@@ -126,7 +127,7 @@ export default function renderStep1(ctx) {
           </View>
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.inputLabel}>portfolio website</Text>
-            <TextInput
+            <EnglishField
               style={styles.textInput}
               placeholder="johndoe.dev"
               placeholderTextColor={T.textFaint}
@@ -139,7 +140,7 @@ export default function renderStep1(ctx) {
         </View>
 
         <Text style={styles.inputLabel}>resume name</Text>
-        <TextInput
+        <EnglishField
           style={styles.textInput}
           placeholder={defaultResumeName(buildLiveResume())}
           placeholderTextColor={T.textFaint}

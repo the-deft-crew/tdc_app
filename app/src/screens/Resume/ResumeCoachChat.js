@@ -4,7 +4,8 @@
 // off. One question at a time, section by section in the track's order; thin answers get follow-ups; English, Urdu or
 // Roman Urdu in, proper English out (never an invented number, name or employer: those are dropped and asked for).
 // Every saved item shows as a card ("added to projects ✓") the student can edit; the coach's lines show to keep, edit
-// or remove (kept by entry id). "skip" moves on; speak mode (resumeSpeak, hold to talk) feeds the same chat. At the end
+// or remove (kept by entry id). "skip" moves on; speak mode (resumeSpeak, tap the mic in the bar, English / Urdu / Sindhi)
+// puts the words in the box to check and send (fix/coach-input: ChatInputBar keeps the box's text). At the end
 // the gap check runs and the chat keeps asking until the minimums are met.
 // Coach v3 (resumeCoachV3): the server sends quality (resumeQualityV3) with each answer: the header shows that score and
 // its 3 recruiter flags instead of the V2 strength, and the coach's rewrites show what the student wrote above each line.
@@ -13,14 +14,13 @@
 // quick-reply chips, a bullet preview card (keep / edit / try again), a finish screen (before → after) and, on reopen,
 // "continue where you left off". An old server (no progress) or the V2 coach look as before, minus the red flags.
 //   params: { resumeId, topic?: a gap key ("help me write this"), alt?: true ("I really don't have this") }
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Modal, TextInput, Pressable } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import Screen from "../../ui/Screen";
 import ScreenHeader from "../../ui/ScreenHeader";
-import Input from "../../ui/Input";
 import Button from "../../ui/Button";
 import { ResumeContext } from "../../context/ResumeContext";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
@@ -32,7 +32,7 @@ import { SkillChips } from "./v4/AssistSummary"; // coach fix: the skills questi
 import useFlag from "../../hooks/useFlag";
 import { funnel } from "../../analytics/funnel";
 import SuggestionList from "./coach/SuggestionList";
-import HoldToTalk from "./coach/HoldToTalk";
+import ChatInputBar from "./coach/ChatInputBar"; // fix/coach-input: the bar keeps its own text (no lost characters), tap-to-talk mic
 import CoachProgress from "./coach/CoachProgress";
 import { v4Of } from "../../resume/scoreV4"; // coach v4: the V4 score, labels and recruiter check (no V2 / V3 number)
 import NextFix from "./coach/NextFix";
@@ -90,8 +90,7 @@ export default function ResumeCoachChat() {
   const [sug, setSug] = useState(null); // { kind, field, entryId, items, single }
   const [done, setDone] = useState(false);
   const [gaps, setGaps] = useState([]);
-  const [answer, setAnswer] = useState("");
-  const [voiceStatus, setVoiceStatus] = useState(null);
+  const bar = useRef(null); // fix/coach-input: the answer box's text lives in ChatInputBar (a key no longer re-renders this screen)
   const [ready, setReady] = useState(false);
   const [retry, setRetry] = useState(0);
   const [staleGap, setStaleGap] = useState(false);
@@ -148,7 +147,8 @@ export default function ResumeCoachChat() {
       apply(result, opts);
       return true;
     } catch (e) {
-      setErr(e?.response?.status === 429 ? "too many answers at once. wait a few minutes and carry on." : "i couldn't save that. check your connection and send it again.");
+      // fix/coach-input: the resume is always English; the server couldn't translate the answer (AI down)
+      setErr(e?.response?.data?.code === "NOT_ENGLISH" ? "please write this part in English or try again." : e?.response?.status === 429 ? "too many answers at once. wait a few minutes and carry on." : "i couldn't save that. check your connection and send it again.");
       return false;
     } finally { request.current = false; setBusy(false); }
   };
@@ -195,10 +195,10 @@ export default function ResumeCoachChat() {
   }, [resume, resumeId]);
 
   const send = async (preset) => {
-    const submitted = preset ?? answer;
-    const text = submitted.trim();
+    const submitted = preset ?? (bar.current ? bar.current.get() : "");
+    const text = String(submitted || "").trim();
     if (!text || !ready || request.current) return;
-    if (preset == null) setAnswer("");
+    if (preset == null) bar.current?.clear();
     followLatest();
     const outgoing = { from: "me", text };
     setTyping(false); // feat/coach-guide: the header (progress + tip card) comes back once the answer is sent
@@ -208,7 +208,7 @@ export default function ResumeCoachChat() {
       meterAdd(resumeId, { typed: text.length });
     } else {
       setMsgs((messages) => messages.filter((message) => message !== outgoing));
-      if (preset == null) setAnswer((draft) => draft || submitted);
+      if (preset == null) bar.current?.restore(submitted);
     }
   };
   // the answer box can go away while focused (a preview card, the finish): the tip card comes back
@@ -242,7 +242,7 @@ export default function ResumeCoachChat() {
   };
   // the confirm card: save / move go back to the coach as the answer; edit puts the answer back in the box
   const confirmChoice = (choice, card) => {
-    if (choice === "edit") { setAnswer(textOf(card && card.text, 1500) || ""); setTyping(true); return; }
+    if (choice === "edit") { bar.current?.set(textOf(card && card.text, 1500) || ""); setTyping(true); return; }
     send(choice);
   };
   const STEP_OF = { certifications: "certifications", awards: "awards", languages: "languages", education: "education" };
@@ -285,7 +285,7 @@ export default function ResumeCoachChat() {
   // coach v4: the server's V4 (it has the measured page) or the same score worked out here
   // coach polish: a resume that already has entries is edited with the coach, not built from scratch
   const coachTitle = resume && ["education", "workExperience", "projects", "activities", "volunteering"].some((k) => Array.isArray(resume[k]) && resume[k].length) ? "edit with coach" : "build by chatting";
-  const local = resume ? v4Of(resume) : null;
+  const local = useMemo(() => (resume ? v4Of(resume) : null), [resume]); // fix/coach-input: once per resume change, not per render
   const v4 = v4Chat || local;
   const q = coachV3 && quality ? quality : null;
   // feat/coach-v3-ux: the new look when the server sends progress; an old V3 server: the same header from its score
@@ -474,41 +474,16 @@ export default function ResumeCoachChat() {
             : <Button title="next question" variant="secondary" onPress={() => { followLatest(); nextQ(); }} disabled={busy} />)}
           {ready && !done && !sug && (
             <>
-              <View style={s.answerRow}>
-                <Input
-                  style={s.answer}
-                  inputStyle={s.answerText}
-                  left={<Ionicons name="chatbubble-outline" size={17} color={T.textMuted} style={s.answerIcon} />}
-                  multiline
-                  value={answer}
-                  onChangeText={(t) => { setAnswer(t); if (t) setTyping(true); }}
-                  onFocus={() => { setTyping(true); followLatest(); }}
-                  onBlur={() => setTyping(false)}
-                  placeholder={issue ? "Reply about this item" : "Type your answer"}
-                  maxLength={1500}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
-                  accessibilityLabel="your answer"
-                />
-                {speakOn && <HoldToTalk compact disabled={busy} onStatus={setVoiceStatus} onText={(text) => setAnswer((draft) => [draft.trim(), text].filter(Boolean).join(" ").slice(0, 1500))} />}
-                <Button
-                  accessibilityLabel="send"
-                  accessibilityHint="Sends your answer to the resume coach"
-                  icon={<Ionicons name="send" size={20} color={!busy && answer.trim() ? T.ink : T.textFaint} />}
-                  variant="accent"
-                  style={s.sendButton}
-                  onPress={() => send()}
-                  disabled={busy || !answer.trim()}
-                />
-              </View>
-              {speakOn && voiceStatus && (
-                <View style={[s.voiceFeedback, voiceStatus.recording && s.voiceRecording]}>
-                  {voiceStatus.recording && <Ionicons name="radio-button-on" size={13} color={T.danger} />}
-                  <Text style={[s.voiceStatus, voiceStatus.error && s.voiceError]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>{voiceStatus.text}</Text>
-                  {voiceStatus.duration && (
-                    <Text style={s.voiceTime} maxFontSizeMultiplier={MAX_FONT_SCALE}>{voiceStatus.duration}</Text>
-                  )}
-                </View>
-              )}
+              <ChatInputBar
+                ref={bar}
+                busy={busy}
+                speakOn={speakOn}
+                placeholder={issue ? "reply about this item…" : undefined}
+                onSend={() => send()}
+                onTyping={() => setTyping(true)}
+                onFocus={() => { setTyping(true); followLatest(); }}
+                onBlur={() => setTyping(false)}
+              />
             </>
           )}
         </View>
@@ -660,16 +635,6 @@ const s = StyleSheet.create({
   qCount: { fontFamily: F.bodySemi, fontSize: 12.5, color: T.textMuted },
   composer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, backgroundColor: T.paper },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  answerRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  voiceFeedback: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 7, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9, backgroundColor: T.sand },
-  voiceRecording: { backgroundColor: T.dangerBg },
-  voiceStatus: { flex: 1, fontFamily: F.bodyMedium, color: T.textMuted, fontSize: 12 },
-  voiceError: { color: T.danger },
-  voiceTime: { fontFamily: F.bodyBold, fontSize: 13, color: T.ink, fontVariant: ["tabular-nums"] },
-  answer: { flex: 1, minWidth: 0 },
-  answerIcon: { marginTop: 3 },
-  answerText: { minHeight: 26, maxHeight: 86 },
-  sendButton: { width: 52, height: 52, borderRadius: 16, paddingHorizontal: 0 },
   exampleButton: { minHeight: 44, paddingHorizontal: 10 },
   skipButton: { minHeight: 44, paddingHorizontal: 11, backgroundColor: T.yellowSoft, borderRadius: 14 },
   skipDisabled: { backgroundColor: T.sand },

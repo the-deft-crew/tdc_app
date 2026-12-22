@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { roleOf } from '../../../resume/resumeV4';
 import { color as T, font as F, MAX_FONT_SCALE as M } from '../../../theme/tokens';
+import EnglishField from "../steps/EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export const COMMON_ROLES = Object.freeze([
   'Marketing intern', 'Software engineer', 'Data analyst', 'Business analyst', 'Accountant', 'Content writer',
@@ -34,7 +35,7 @@ export default function RoleStep({ resume, io, registerAdd }) {
   return (
     <View testID="role-step">
       <Text style={s.q} maxFontSizeMultiplier={M}>What job are you applying for?</Text>
-      <TextInput
+      <EnglishField
         value={role}
         onChangeText={setRole}
         onBlur={() => save()}

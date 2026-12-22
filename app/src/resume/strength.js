@@ -53,7 +53,7 @@ export function useScoreOpts(resume) {
   const v3 = useFlag("resumeCoachV3") === true;
   const [tick, setTick] = useState(0);
   const id = resume?._id || null;
-  const text = v3 && resume ? spellingText(resume) : "";
+  const text = useMemo(() => (v3 && resume ? spellingText(resume) : ""), [v3, resume]); // fix/coach-input: once per resume change
   useEffect(() => { const f = () => setTick((n) => n + 1); spellListeners.add(f); return () => { spellListeners.delete(f); }; }, []);
   useEffect(() => {
     if (!v3 || !id) return undefined;

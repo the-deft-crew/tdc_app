@@ -149,6 +149,6 @@ function setup({ params, resumes, flags, answer }) {
   }
   ok(/strengthOf\(resume, undefined, \{ v3: coachV3 \}\)/.test(src("screens/Resume/ResumeFinish.js")), "ResumeFinish: the finish check uses the same minimums");
   ok(/strengthOf\(resume, page, scoreOpts\)/.test(src("screens/Resume/studio/TemplateStudio.js")) && /onRemove=\{scoreOpts\.v3/.test(src("screens/Resume/studio/TemplateStudio.js")), "TemplateStudio's missing tab: the V3 score and the one-tap remove");
-  ok(/const local = resume \? v4Of\(resume\) : null;/.test(src("screens/Resume/ResumeCoachChat.js")), "coach v4: the chat progress: the same V4 score");
+  ok(/const local = useMemo\(\(\) => \(resume \? v4Of\(resume\) : null\), \[resume\]\);/.test(src("screens/Resume/ResumeCoachChat.js")), "coach v4: the chat progress: the same V4 score");
   done();
 })().catch((e) => { console.error("CRASH", e); process.exit(1); });

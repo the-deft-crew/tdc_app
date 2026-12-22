@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import resumeApi from '../../../api/resumeApi';
 import { styles } from './builderShared';
+import EnglishField from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 export default function renderStep7(ctx) {
   // coach v4: hideOldAi (the v4 assist is on) hides the old "AI skill suggestions": the skill chips below replace it
@@ -72,7 +73,7 @@ export default function renderStep7(ctx) {
     return (
       <View style={styles.formContainer}>
         <View style={styles.skillInputWrapper}>
-          <TextInput
+          <EnglishField
             style={styles.skillTextInput}
             placeholder="Add a skill, e.g. Excel"
             placeholderTextColor={T.textFaint}

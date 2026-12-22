@@ -16,6 +16,7 @@ import { saveList, addOrReplace, removeKey, clean, cleanLines, keyOf } from "./s
 import MemoryJoggers from "../coach/MemoryJoggers";
 import StoryPrompt from "../coach/StoryPrompt";
 import LiveCheck from "../coach/LiveCheck";
+import { EnglishInput } from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 const COPY = {
   activities: { org: "society, club or team", orgPh: "e.g. IEEE student branch", role: "your role", rolePh: "e.g. events lead, member, captain", add: "add activity", empty: "nothing here yet. a society, a sports team, class rep: it all counts." },
@@ -88,8 +89,8 @@ export default function ActivitiesStep({ kind = "activities", resume, io, regist
         <Text style={s.formTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {editing != null ? "Edit entry" : kind === "volunteering" ? "New volunteering entry" : "New activity"}
         </Text>
-        <Input label={c.org} value={form.organisation} onChangeText={(v) => set({ organisation: v })} placeholder={c.orgPh} maxLength={120} />
-        <Input label={c.role} value={form.role} onChangeText={(v) => set({ role: v })} placeholder={c.rolePh} maxLength={120} />
+        <EnglishInput label={c.org} value={form.organisation} onChangeText={(v) => set({ organisation: v })} placeholder={c.orgPh} maxLength={120} />
+        <EnglishInput label={c.role} value={form.role} onChangeText={(v) => set({ role: v })} placeholder={c.rolePh} maxLength={120} />
         <MonthYearField label="Start date (optional)" value={form.startDate} onChange={(v) => set({ startDate: v })} />
         <MonthYearField label="End date (optional)" value={form.endDate} onChange={(v) => set({ endDate: v })} present={form.current} onPresentChange={(v) => set({ current: v })} />
         <Text style={s.q} maxFontSizeMultiplier={MAX_FONT_SCALE}>What did you contribute?</Text>
@@ -98,7 +99,7 @@ export default function ActivitiesStep({ kind = "activities", resume, io, regist
         {coach && typed && <StoryPrompt section={kind} role={form.role} organisation={form.organisation} current={form.current} speak={coach.speak} onTap={coach.onTap} onTyped={coach.onTyped} onKeep={fillLines} />}
         {form.lines.map((l, i) => (
           <View key={i}>
-            <Input value={l} onChangeText={(v) => set({ lines: form.lines.map((x, j) => (j === i ? v : x)) })} placeholder={i === 0 ? "e.g. organised the welcome week" : `Optional line ${i + 1}`} maxLength={240} accessibilityLabel={`line ${i + 1}`} />
+            <EnglishInput value={l} onChangeText={(v) => set({ lines: form.lines.map((x, j) => (j === i ? v : x)) })} placeholder={i === 0 ? "e.g. organised the welcome week" : `Optional line ${i + 1}`} maxLength={240} accessibilityLabel={`line ${i + 1}`} />
             {coach && !!l.trim() && <LiveCheck field="bullet" text={l} current={form.current} onFix={(v) => set({ lines: form.lines.map((x, j) => (j === i ? v : x)) })} />}
           </View>
         ))}

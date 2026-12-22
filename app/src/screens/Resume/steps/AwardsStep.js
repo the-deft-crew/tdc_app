@@ -11,6 +11,7 @@ import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
 import MonthYearField from "./MonthYearField";
 import { monthYearLabel } from "../../../resume/resumeV2";
 import { saveList, addOrReplace, removeKey, clean, keyOf } from "./sectionList";
+import { EnglishInput } from "./EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
 
 const EMPTY = { title: "", issuer: "", date: "", note: "" };
 
@@ -96,10 +97,10 @@ export default function AwardsStep({ resume, io, registerAdd, renderMove = null 
           );
         })}
         {editing != null && <Text style={s.itemTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>Editing award</Text>}
-        <Input label="Award name" value={form.title} onChangeText={(title) => set({ title })} placeholder="e.g. 1st place, NED hackathon" maxLength={150} editable={!busy} />
-        <Input label="Awarded by (optional)" value={form.issuer} onChangeText={(issuer) => set({ issuer })} placeholder="e.g. NED University" maxLength={120} editable={!busy} />
+        <EnglishInput label="Award name" value={form.title} onChangeText={(title) => set({ title })} placeholder="e.g. 1st place, NED hackathon" maxLength={150} editable={!busy} />
+        <EnglishInput label="Awarded by (optional)" value={form.issuer} onChangeText={(issuer) => set({ issuer })} placeholder="e.g. NED University" maxLength={120} editable={!busy} />
         <MonthYearField label="Date (optional)" value={form.date} onChange={(date) => set({ date })} />
-        <Input label="Short detail (optional)" value={form.note} onChangeText={(note) => set({ note })} placeholder="e.g. Placed first out of 20 teams" maxLength={240} editable={!busy} />
+        <EnglishInput label="Short detail (optional)" value={form.note} onChangeText={(note) => set({ note })} placeholder="e.g. Placed first out of 20 teams" maxLength={240} editable={!busy} />
         {!!awardError && <Text style={s.err} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>{awardError}</Text>}
         <View style={s.actions}>
           {editing != null && <Button title="Cancel" variant="ghost" size="small" full={false} style={s.button} disabled={!!busy} onPress={() => { setEditing(null); setForm(EMPTY); setAwardError(""); }} />}
@@ -130,7 +131,7 @@ export default function AwardsStep({ resume, io, registerAdd, renderMove = null 
             ><Ionicons name="trash-outline" size={18} color={T.danger} /></Pressable>
           </View>
         ))}
-        <Input label="Achievement" value={line} onChangeText={setLine} placeholder="e.g. top 5% in the matric board exam" maxLength={240} editable={!busy} returnKeyType="done" onSubmitEditing={() => addLine()} />
+        <EnglishInput label="Achievement" value={line} onChangeText={setLine} placeholder="e.g. top 5% in the matric board exam" maxLength={240} editable={!busy} returnKeyType="done" onSubmitEditing={() => addLine()} />
         {!!achievementError && <Text style={s.err} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>{achievementError}</Text>}
         <Button title="Add achievement" variant="accent" size="small" full={false} style={s.button} icon={<Ionicons name="add-circle-outline" size={17} color={T.ink} />} onPress={() => addLine()} loading={busy === "achievement"} disabled={!!busy || !line.trim()} />
       </View>

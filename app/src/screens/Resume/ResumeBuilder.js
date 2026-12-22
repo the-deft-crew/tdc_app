@@ -73,7 +73,10 @@ import ReviewStep from './v4/ReviewStep';
 import AssistBullets from './v4/AssistBullets';
 import AssistSummary, { SkillChips } from './v4/AssistSummary';
 import MoveEntry from './coach/MoveEntry';
-import { StepGuide, PageFillBar } from './v4/StepGuide';
+import { StepGuide } from './v4/StepGuide';
+import CompactProgress from './coach/CompactProgress'; // coach polish: x% complete, section dots, "n fixes"
+import { useFixRunner } from './coach/ProfessionalCard';
+import { findMatch, mergeInto, properCase, titleOf as entryTitle } from '../../utils/entryMatch';
 export { keyOf, indexOfKey }; // were defined here; tests and other screens import them from the builder
 const { width, height } = Dimensions.get('window');
 
@@ -203,6 +206,7 @@ const ResumeBuilderScreen = () => {
   const [eduField, setEduField] = useState('');
   const [eduInstitution, setEduInstitution] = useState('');
   const [eduGpa, setEduGpa] = useState('');
+  const [showGpa, setShowGpa] = useState(false); // coach polish: CGPA behind a small optional link
   const [eduSemester, setEduSemester] = useState('');
   const [eduStartDate, setEduStartDate] = useState('');
   const [eduEndDate, setEduEndDate] = useState('');
@@ -822,14 +826,39 @@ const ResumeBuilderScreen = () => {
   };
 
   // Add or update one item of a list section, on the latest saved list (by key, never by position)
+  // coach polish: names typed all in small letters get capitals (acronyms and brands as typed); a project's lines are
+  // its bullets (the description keeps the same lines for older apps); an edited entry is no longer "needs fix"
+  const tidyItem = (field, item) => {
+    const out = { ...item };
+    ['company', 'position', 'organisation', 'role', 'name'].forEach((k) => { if (typeof out[k] === 'string' && out[k]) out[k] = properCase(out[k]); });
+    if (field === 'projects' && typeof out.description === 'string') out.bullets = out.description.split(/\n+/).map((l) => l.replace(/^\s*(?:[-•*▪◦]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+    if (['workExperience', 'projects', 'activities', 'volunteering'].includes(field)) out.needsFix = false;
+    return out;
+  };
+  // the same entry added again ("Legalsahulat" twice): ask before adding. update = merge into the one already there
+  const askDuplicate = (title) => new Promise((resolve) => {
+    Alert.alert(`you already added ${title}`, 'update it with this new detail?', [
+      { text: 'cancel', style: 'cancel', onPress: () => resolve('cancel') },
+      { text: 'keep both', onPress: () => resolve('keep') },
+      { text: 'update', onPress: () => resolve('update') },
+    ], { cancelable: true, onDismiss: () => resolve('cancel') });
+  });
   const saveListItem = async (field, newItem, editingKey) => {
     const resume = await ensureResume();
     if (!resume?._id) return false;
+    const item = tidyItem(field, newItem);
+    const current = resume[field] || [];
+    const editing = editingKey != null && indexOfKey(current, editingKey) >= 0;
+    const twin = editing ? null : findMatch(field, current, item);
+    const choice = twin ? await askDuplicate(entryTitle(field, twin) || 'this') : 'add';
+    if (choice === 'cancel') return false;
     await updateResume(resume._id, (latest) => {
       const list = [...(latest?.[field] || [])];
       const i = indexOfKey(list, editingKey);
-      if (editingKey != null && i >= 0) list[i] = { ...list[i], ...newItem };
-      else list.push(newItem);
+      const j = choice === 'update' ? list.findIndex((x) => x === twin || (x && twin && x._id && String(x._id) === String(twin._id))) : -1;
+      if (editingKey != null && i >= 0) list[i] = { ...list[i], ...item };
+      else if (j >= 0) list[j] = mergeInto(field, list[j], item);
+      else list.push(item);
       return { [field]: list };
     });
     return true;
@@ -866,17 +895,17 @@ const ResumeBuilderScreen = () => {
   // ============================================================
   // coach fix (v4): "move to another section" on every saved entry, old ones too; the server's copy replaces ours
   const renderMove = v4 ? (field, item) => <MoveEntry resumeId={currentResume?._id} field={field} item={item} onMoved={(r) => { replaceResume?.(r); setSavedAt(Date.now()); }} /> : null;
-  const renderStep2 = () => renderStep2File({ renderMove, addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate });
+  const renderStep2 = () => renderStep2File({ renderMove, showGpa, setShowGpa, addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate });
 
   // ============================================================
   // STEP 3: WORK EXPERIENCE
   // ============================================================
-  const renderStep3 = () => renderStep3File({ renderMove, hideOldAi: v4, addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate });
+  const renderStep3 = () => renderStep3File({ renderMove, onProfessional: v4 && assistOn && realResume ? (field, item) => fixer.run({ professional: { field, entryId: String(item._id) } }) : null, hideOldAi: v4, addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate });
 
   // ============================================================
   // STEP 4: PROJECTS
   // ============================================================
-  const renderStep4 = () => renderStep4File({ renderMove, hideOldAi: v4, addHandlers, aiProj, confirmRemove, currentResume, editingProjIndex, projDesc, projGithub, projLive, projName, projTech, removeItem, requireAccount, saveItem, saveListItem, setEditingProjIndex, setProjDesc, setProjGithub, setProjLive, setProjName, setProjTech });
+  const renderStep4 = () => renderStep4File({ renderMove, onProfessional: v4 && assistOn && realResume ? (field, item) => fixer.run({ professional: { field, entryId: String(item._id) } }) : null, hideOldAi: v4, addHandlers, aiProj, confirmRemove, currentResume, editingProjIndex, projDesc, projGithub, projLive, projName, projTech, removeItem, requireAccount, saveItem, saveListItem, setEditingProjIndex, setProjDesc, setProjGithub, setProjLive, setProjName, setProjTech });
 
   // ============================================================
   // STEP 5: CERTIFICATIONS (NEW POSITION)
@@ -954,10 +983,15 @@ const ResumeBuilderScreen = () => {
   const stepBusy = moveStep.running || finish.running;
   const v4Report = v4 ? v4Of(buildLiveResume(), livePage) : null;
   const realResume = currentResume?._id && !String(currentResume._id).startsWith('guest_');
+  // coach polish: one-tap fixes in the builder too (merge, capitals, make it professional); the rest open their step
+  const fixer = useFixRunner({ resumeId: currentResume?._id, resume: currentResume, replaceResume, updateResume: updateResumeInContext,
+    onOther: (f) => goToStep(stepForKey(f.stepKey, currentResume) || activeStep), onDone: () => setSavedAt(Date.now()) });
   const renderV4Status = () => (
     <View style={{ marginBottom: 4 }} testID="v4-status">
       {activeStep !== REVIEW_STEP && <StepGuide stepKey={keyOfStep(activeStep)} />}
-      {activeStep !== REVIEW_STEP && <PageFillBar page={v4Report.page} />}
+      {activeStep !== REVIEW_STEP && <CompactProgress report={v4Report} onFix={realResume ? fixer.run : (f) => goToStep(stepForKey(f.stepKey, currentResume) || activeStep)} disabled={stepBusy || fixer.busy} testID="builder-compact"
+        onSection={(k) => goToStep(stepForKey(k === 'contact' ? 'personal' : k, currentResume) || activeStep)} />}
+      {fixer.card}
       {!!savedAt && <Text style={{ fontFamily: F.bodyMedium, fontSize: 12.5, color: T.success, marginTop: -6, marginBottom: 8 }} accessibilityLiveRegion="polite">saved ✓</Text>}
       {realResume ? <PageFillMeter resume={currentResume} measureOnly onPage={setLivePage} /> : null}
     </View>
@@ -1100,7 +1134,7 @@ const ResumeBuilderScreen = () => {
               </View>
             );
           })()}
-          {!(v4 && activeStep === REVIEW_STEP) && <ResumeStrength resume={buildLiveResume()} page={v4 ? livePage : undefined} compact style={{ marginBottom: 12 }} onGoTo={(s, _key, stepKey) => goToStep(v4 ? (stepForKey(stepKey, currentResume) || s || activeStep) : stepIdFor(s, stepKey, v2))} />}
+          {!v4 && <ResumeStrength resume={buildLiveResume()} page={v4 ? livePage : undefined} compact style={{ marginBottom: 12 }} onGoTo={(s, _key, stepKey) => goToStep(v4 ? (stepForKey(stepKey, currentResume) || s || activeStep) : stepIdFor(s, stepKey, v2))} />}
           {coachOn && !v4 && <StepTip step={activeStep} programme={programme} />}
           {coachOn && <CoachBar resume={currentResume ? buildLiveResume() : null} io={stepIo} chatLoading={openChat.running} onChat={() => openChat.run(async () => {
             if (guestMode) return requireAccount();

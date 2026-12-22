@@ -8,6 +8,7 @@ import { Alert, Switch, Text, TextInput, TouchableOpacity, View } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
+import { linesOfEntry } from '../../../utils/entryMatch'; // coach polish: one-line entries get 'make this professional'
 import resumeApi from '../../../api/resumeApi';
 
 export default function renderStep3(ctx) {
@@ -67,6 +68,11 @@ export default function renderStep3(ctx) {
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.itemBadgeTitle}>{item.position} at {item.company}</Text>
               <Text style={styles.itemBadgeSub}>{item.location} • {item.startDate} - {item.current ? 'Present' : item.endDate}</Text>
+              {ctx.onProfessional && item?._id && (item.needsFix || linesOfEntry('workExperience', item).length < 2) ? (
+              <TouchableOpacity onPress={() => ctx.onProfessional('workExperience', item)} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`make ${item.company || item.position || 'this'} professional`}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={{ color: T.ink, fontSize: 13, textDecorationLine: 'underline' }}>{item.needsFix ? 'needs fix: make this professional' : 'make this professional'}</Text>
+              </TouchableOpacity>
+            ) : null}
             </View>
             <View style={{ flexDirection: 'row' }}>
               <TouchableOpacity onPress={() => {

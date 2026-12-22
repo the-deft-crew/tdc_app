@@ -131,6 +131,41 @@ const ASSIST = {
   skills: { suggestions: ["Social media marketing", "Copywriting", "Google Analytics", "Market research", "SEO", "Presentation"], ai: true },
 };
 const NOTES = { type: ["your notes for the AI", "ran the society instagram, more people came to our events"] };
+
+// coach polish (22 Dec): the resume from the phone, rebuilt with made-up contact details (server: tests/resume-coach-polish)
+const pid = (n) => "0000000000000000000000" + String(n).padStart(2, "0");
+const POL = {
+  _id: "pol", template: "modern_ats", settings: { track: "fresher" },
+  targetJob: { jobTitle: "MERN Stack Developer" }, targetJobs: [{ jobTitle: "MERN Stack Developer" }],
+  personalInfo: { firstName: "Hamza", lastName: "Example", email: "hamza.example@example.com", phone: "+92 300 0000000", city: "Karachi", linkedin: "linkedin.com/in/hamza-example", github: "github.com/hamza-example", title: "MERN Stack Developer" },
+  professionalSummary: { summary: "Final-year BS Computer Science student building full-stack web apps with the MERN stack, aiming for a MERN Stack Developer role. Built a legal help platform with a RAG chatbot and a ride-booking app, and works as an intern on the tdc team." },
+  education: [{ _id: pid(2), institution: "Sample University", degree: "BS Computer Science", startDate: "2021-09-01T00:00:00.000Z", endDate: "2025-06-01T00:00:00.000Z" }],
+  workExperience: [{ _id: pid(3), company: "tdc company", position: "software engineer intern", current: true, achievements: ["Built 6 React Native screens for the student app used by 2,000 students", "Fixed 25 bugs reported by the QA team across the booking and events flows", "Wrote REST APIs in Node.js and Express for the events module"] }],
+  projects: [
+    { _id: pid(4), name: "Legalsahulat", description: "Build website using mern stack and rag based system.", technologies: ["MERN", "RAG"] },
+    { _id: pid(5), name: "Legal Sahulat", description: "Made a legal help website where users ask questions and a RAG chatbot answers from Pakistani law documents.", technologies: ["React", "Node.js", "MongoDB"] },
+    { _id: pid(6), name: "Raftar", description: "Ride booking app for students.", technologies: ["raftar application", "Raftar", "React Native", "Firebase"], needsFix: true },
+  ],
+  skills: ["JavaScript", "React", "React Native", "Node.js", "Express", "MongoDB", "Git", "REST APIs", "Firebase", "Teamwork"].map((name) => ({ name })),
+  activities: [{ _id: pid(7), organisation: "Sample University Computing Society", role: "Web Lead", startDate: "2023-09-01T00:00:00.000Z", endDate: "2024-06-01T00:00:00.000Z", bullets: ["Led a team of 4 to build the society's event website", "Ran 3 web development workshops for 120 first-year students"] }],
+  certifications: [{ _id: pid(8), name: "Meta Front-End Developer", organization: "Coursera" }],
+  languages: [{ name: "English", proficiency: "Fluent" }, { name: "Urdu", proficiency: "Native" }], volunteering: [], awards: [],
+};
+const POL_AFTER = (() => {
+  const r = JSON.parse(JSON.stringify(POL));
+  const legal = { ...r.projects[0], technologies: ["MERN", "RAG", "React", "Node.js", "MongoDB"], bullets: ["Built Legalsahulat, a legal help website on the MERN stack where users ask legal questions", "Added a RAG chatbot that answers from Pakistani law documents", "Designed the question flow in React and the API in Node.js with MongoDB"] };
+  legal.description = legal.bullets.join("\n");
+  const raftar = { ...r.projects[2], needsFix: false, bullets: ["Built Raftar, a ride booking app for students in React Native", "Set up Firebase sign-in and live ride requests", "Tested it with [X] students on campus"] };
+  raftar.description = raftar.bullets.join("\n");
+  r.projects = [legal, raftar];
+  r.workExperience[0] = { ...r.workExperience[0], company: "tdc Company", position: "Software Engineer Intern", startDate: "2024-07-01T00:00:00.000Z" };
+  return r;
+})();
+const POL_UX = (extra = {}) => ({ progress: { score: 0, label: "", sections: SECTIONS(["role", "education", "projects", "experience", "summary"]), question: { n: 8, of: 8, extended: false } }, polishTips: true, chips: [], ...extra });
+const POL_CHAT = [{ from: "tdc", text: "your resume has what it needs. a few fixes will make it ready to send." }];
+const POL_DUP = [{ from: "me", text: "i made legal sahulat, a legal help site with a RAG chatbot" }, { from: "tdc", text: "you already added Legalsahulat. should i update it with this new detail?" }];
+const POL_NEEDS = [{ from: "me", text: "raftar is a ride app for students" }, { from: "tdc", text: "i couldn't rewrite this right now, so i saved your words as a draft marked \"needs fix\". you can make it professional from your fixes.", card: { kind: "entry", field: "projects", entryId: pid(6), section: "projects", title: "Raftar", lines: ["Ride booking app for students."], note: "needs fix: tap \"make this professional\" later" } }];
+const POL_ASSIST = { entry: { lines: ["Built Raftar, a ride booking app for students in React Native", "Set up Firebase sign-in and live ride requests", "Tested it with [X] students on campus"], placeholders: 1, field: "projects", entryId: pid(6) } };
 const V4UX = (resume) => ({ progress: { score: 30, label: "needs work", sections: SECTIONS(["role", "education"]), question: { n: 3, of: 8, extended: false } }, tips: TIPS.slice(0, 2), chips: [], resume });
 
 // coach fix (22 Dec): each answer in the right section, made-up data only
@@ -181,6 +216,13 @@ const BROWSER = {
   "sort-builder-move": { screen: "ResumeBuilder", params: { resumeId: "wrc", stepKey: "certifications" }, resumes: [WRONG_CERT], moved: WRONG_MOVED },
   "sort-boundary": { screen: "BoundaryShot", params: {}, resumes: [V4Q] },
   "v4-chat": { screen: "ResumeCoachChat", params: { resumeId: "v4q" }, resumes: [V4Q], chat: { all: C_START, extra: V4UX() } },
+  "pol-chat": { screen: "ResumeCoachChat", params: { resumeId: "pol" }, resumes: [POL], assist: POL_ASSIST, chat: { all: POL_CHAT, extra: POL_UX() } },
+  "pol-dup": { screen: "ResumeCoachChat", params: { resumeId: "pol" }, resumes: [POL], chat: { all: POL_DUP, extra: POL_UX({ chips: ["update", "keep both", "cancel"] }) } },
+  "pol-needs": { screen: "ResumeCoachChat", params: { resumeId: "pol" }, resumes: [POL], chat: { all: POL_NEEDS, extra: POL_UX() } },
+  "pol-builder": { screen: "ResumeBuilder", params: { resumeId: "pol", stepKey: "projects" }, resumes: [POL], assist: POL_ASSIST },
+  "pol-education": { screen: "ResumeBuilder", params: { resumeId: "pol", stepKey: "education" }, resumes: [POL] },
+  "pol-view": { screen: "ViewResume", params: { resumeId: "pol" }, resumes: [POL], assist: POL_ASSIST },
+  "pol-view-after": { screen: "ViewResume", params: { resumeId: "pol" }, resumes: [{ ...POL_AFTER }] },
 
   "templates-tab": { screen: "TemplateStudio", params: { resumeId: "m18" }, resumes: [M18] },
   "missing-tab": { screen: "TemplateStudio", params: { resumeId: "m18", tab: "missing" }, resumes: [M18] },
@@ -221,6 +263,16 @@ const SCENES = [
   { id: "sort-builder-move", file: "fix-06-builder-move-picker", title: "coach fix: an old wrong certificate in the builder: edit / move / delete; move opens the section picker", height: 1600, steps: [{ click: "move Shopify store for my cousin to another section", wait: 400 }] },
   { id: "sort-builder-move", file: "fix-07-builder-moved-to-projects", title: "coach fix: after move → a project: gone from certificates (the projects step shows it; the score updates)", height: 1600, steps: [{ click: "move Shopify store for my cousin to another section", wait: 400 }, { click: "move to a project", wait: 600 }] },
   { id: "sort-boundary", file: "fix-08-error-boundary", title: "coach fix: if a part of the chat or preview breaks: \"something went wrong. your data is safe.\" + try again", height: 900 },
+  { id: "pol-chat", file: "pol-01-chat-compact-collapsed", title: "coach polish: the chat header, compact (x% complete, section dots, 'n fixes' collapsed)", height: 1100 },
+  { id: "pol-chat", file: "pol-02-chat-fixes-open", title: "coach polish: the fixes open: merge, start date, make professional, capitals", height: 1100, steps: [{ click: "5 fixes", wait: 300 }] },
+  { id: "pol-chat", file: "pol-03-professional-card", title: "coach polish: make this professional: the same editable card (keep / edit / try again), [X] noted", height: 1100, steps: [{ click: "5 fixes", wait: 300 }, { click: "fix: make Raftar", wait: 700 }] },
+  { id: "pol-dup", file: "pol-04-duplicate-question", title: "coach polish: told twice: update / keep both / cancel", height: 1100 },
+  { id: "pol-needs", file: "pol-05-needs-fix-draft", title: "coach polish: the AI down: the student's words saved as a draft marked needs fix", height: 1100 },
+  { id: "pol-builder", file: "pol-06-builder-compact", title: "coach polish: the builder header, compact, fixes open", height: 1500, steps: [{ click: "5 fixes", wait: 300 }] },
+  { id: "pol-education", file: "pol-07-education-cgpa-link", title: "coach polish: education: CGPA behind a small optional link", height: 1500 },
+  { id: "pol-view", file: "pol-08-view-before", title: "coach polish: the resume view before the fixes: name + role, small rings, fixes row, the 5 actions", height: 1100 },
+  { id: "pol-view", file: "pol-09-view-fixes-open", title: "coach polish: the resume view, fixes open", height: 1100, steps: [{ click: "5 fixes", wait: 300 }] },
+  { id: "pol-view-after", file: "pol-10-view-after-merged", title: "coach polish: after merge + bullets + start date + capitals: ready to send", height: 1100 },
   { id: "v4-chat", file: "v4-13-chat-v4-score", title: "coach v4: the chat header with the V4 score, label and recruiter check", height: 1100 },
 
   { id: "templates-tab", file: "09-templates-tab-with-banner", title: "the template step: templates always open, 'missing (18)' tab, the banner", measure: M18, height: 1300 },

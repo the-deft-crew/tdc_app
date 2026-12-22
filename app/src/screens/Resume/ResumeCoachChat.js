@@ -36,6 +36,8 @@ import HoldToTalk from "./coach/HoldToTalk";
 import CoachProgress from "./coach/CoachProgress";
 import { v4Of } from "../../resume/scoreV4"; // coach v4: the V4 score, labels and recruiter check (no V2 / V3 number)
 import NextFix from "./coach/NextFix";
+import CompactProgress from "./coach/CompactProgress"; // coach polish: one small header (x% complete, section dots, "n fixes")
+import { useFixRunner } from "./coach/ProfessionalCard";
 import QuickReplies from "./coach/QuickReplies";
 import BulletPreview from "./coach/BulletPreview";
 import CoachFinish from "./coach/CoachFinish";
@@ -224,6 +226,9 @@ export default function ResumeCoachChat() {
     run(() => chatStart(resumeId, { topic: t.key, entryId: t.entryId || undefined }), { replace: true });
   };
 
+  // coach polish: merge / capitals in one tap, "make this professional" in the editable card, the rest as before
+  const fixer = useFixRunner({ resumeId, resume, replaceResume, updateResume, onOther: fixTip, onDone: (d) => setV4Chat(d && d.v4 && typeof d.v4.score === "number" ? d.v4 : null) });
+
   // coach fix: a card's move / delete (undo). The old card says where it went; the coach carries on from where it was.
   const onResume = (card) => !!(resume && card && card.entryId && (resume[card.field] || []).some((e) => e && String(e._id) === String(card.entryId)));
   const moveCard = (card, to) => {
@@ -278,6 +283,8 @@ export default function ResumeCoachChat() {
   let lastMe = -1;
   msgs.forEach((m, i) => { if (m && m.from === "me") lastMe = i; });
   // coach v4: the server's V4 (it has the measured page) or the same score worked out here
+  // coach polish: a resume that already has entries is edited with the coach, not built from scratch
+  const coachTitle = resume && ["education", "workExperience", "projects", "activities", "volunteering"].some((k) => Array.isArray(resume[k]) && resume[k].length) ? "edit with coach" : "build by chatting";
   const local = resume ? v4Of(resume) : null;
   const v4 = v4Chat || local;
   const q = coachV3 && quality ? quality : null;
@@ -287,11 +294,15 @@ export default function ResumeCoachChat() {
   const head = ux ? { ...progress, ...(v4 ? { score: v4.score, label: v4.label } : {}) } : q && v4 ? { score: v4.score, label: v4.label, sections: [] } : null;
   const finishV4 = finishCard && v4 ? { ...finishCard, after: v4.score, afterLabel: v4.label, check: finishCard.check || v4.check, before: finishCard.check ? finishCard.before : v4.score, beforeLabel: finishCard.check ? finishCard.beforeLabel : v4.label } : finishCard;
   const tipList = ux ? tips : q && Array.isArray(q.recruiterFlags) ? q.recruiterFlags.map((f) => ({ key: null, text: f.text, why: f.fix || "" })) : [];
+  // coach polish (v4): the compact header; the fixes are the chat's tips (each with its one-tap action or its question)
+  // a one-tap fix that is done is gone from the fresh score (after a merge the server's, after "keep" the local one)
+  const stillOpen = (t) => !t.code || (Array.isArray(v4 && v4.fixes) && v4.fixes.some((f) => f && f.text === t.text));
+  const compact = v4 && head ? { ...v4, fixes: tipList.length ? tipList.filter(stillOpen) : v4.fixes } : null;
   const qText = ux ? questionText(progress.question) : "";
   if (ux && done && finishCard) {
     return (
       <Screen edges={["top", "bottom"]}>
-        <ScreenHeader title="build by chatting" />
+        <ScreenHeader title={coachTitle} />
         <CoachFinish
           finish={finishV4}
           onFixStep={(stepKey) => navigation.navigate("ResumeBuilder", { resumeId, stepKey })}
@@ -305,14 +316,21 @@ export default function ResumeCoachChat() {
   }
   return (
     <Screen edges={["top", "bottom"]}>
-      <ScreenHeader title="build by chatting" />
+      <ScreenHeader title={coachTitle} />
       {__DEV__ && serverCoach ? (
         <View style={s.devBadge} testID="coach-version-badge"><Text style={s.devBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`coach ${serverCoach}`}</Text></View>
       ) : null}
       {head ? (
         <>
-          <CoachProgress progress={head} check={v4 ? v4.check : null} onChip={(c) => resumeId && c.step && navigation.navigate("ResumeBuilder", { resumeId, stepKey: c.step })} />
-          {!done && !typing && <NextFix tips={tipList} onFix={fixTip} disabled={busy || !ready} />}
+          {compact ? (
+            <CompactProgress report={compact} onFix={fixer.run} disabled={busy || !ready || fixer.busy} testID="coach-compact"
+              onSection={(k) => resumeId && navigation.navigate("ResumeBuilder", { resumeId, stepKey: k === "contact" ? "personal" : k })} />
+          ) : (
+            <>
+              <CoachProgress progress={head} check={v4 ? v4.check : null} onChip={(c) => resumeId && c.step && navigation.navigate("ResumeBuilder", { resumeId, stepKey: c.step })} />
+              {!done && !typing && <NextFix tips={tipList} onFix={fixTip} disabled={busy || !ready} />}
+            </>
+          )}
           {showLatest && <View style={s.latestRow}><Button title="latest" icon={<Ionicons name="arrow-down" size={14} color={T.ink} />} variant="secondary" size="small" full={false} onPress={followLatest} /></View>}
         </>
       ) : (
@@ -495,6 +513,7 @@ export default function ResumeCoachChat() {
           )}
         </View>
       </KeyboardAvoidingView>
+      {fixer.card}
       <Modal visible={!!editing} transparent animationType="slide" onRequestClose={() => setEditing(null)}>
         <KeyboardAvoidingView behavior="padding" style={s.overlay}>
           <ScrollView style={s.sheet} contentContainerStyle={s.sheetContent} keyboardShouldPersistTaps="handled">

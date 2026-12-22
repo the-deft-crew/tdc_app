@@ -4,6 +4,7 @@ import React from "react";
 import { AppRegistry } from "react-native";
 import { ResumeContext, AuthContext } from "./stubs";
 import { resumeStrengthV2 } from "../../app/src/utils/resumeRules";
+import { scoreV4 } from "../../app/src/utils/resumeScoreV4";
 import ResumeStart from "../../app/src/screens/Resume/ResumeStart";
 import ResumeImportReview from "../../app/src/screens/Resume/ResumeImportReview";
 import ResumeBuilder from "../../app/src/screens/Resume/ResumeBuilder";
@@ -14,6 +15,8 @@ import ViewResume from "../../app/src/screens/Resume/ViewResume";
 import ChatErrorBoundary from "../../app/src/screens/Resume/coach/ChatErrorBoundary";
 
 const D = require("./data");
+// coach polish: the chat's tips as the server sends them (services/resumeChat.js v4Tips): the fixes first, each with its action
+const polishTips = (r) => (scoreV4(r).fixes || []).map((f) => ({ key: null, text: f.text, why: "", required: true, stepKey: f.stepKey, entryId: f.entryId || (f.professional && f.professional.entryId) || null, ...(f.part ? { code: f.part } : {}), ...(f.merge ? { merge: f.merge } : {}), ...(f.professional ? { professional: f.professional } : {}), ...(f.tidy ? { tidy: f.tidy } : {}) }));
 // coach fix: the error screen, shown by a part that throws while it renders (the real boundary, nothing else faked)
 function Boom() { throw new TypeError("shot"); }
 const BoundaryShot = () => <ChatErrorBoundary screen="chat"><Boom /></ChatErrorBoundary>;
@@ -49,7 +52,7 @@ window.__start = (id) => {
       // coach fix: the builder's "move to another section" answers with the scene's moved resume
       if (/\/resume\/ai\/move\//.test(url) && sc.moved) return { data: { data: { resume: sc.moved, moved: {}, v4: null } } };
       if (/\/resume\/ai\/assist\//.test(url) && sc.assist) return { data: { data: sc.assist[url.split("/").pop()] || null } };
-      if (/\/resume\/ai\/chat\//.test(url) && sc.chat) return { data: { data: { messages: [], all: sc.chat.all, suggestions: sc.chat.suggestions, state: {}, done: false, gaps: resumeStrengthV2(sc.resumes[0], null).gaps.filter((g) => g.section !== "page"), ...(sc.chat.extra || {}) } } }; // feat/coach-v3-ux: progress, tips, chips, finish
+      if (/\/resume\/ai\/chat\//.test(url) && sc.chat) return { data: { data: { messages: [], all: sc.chat.all, suggestions: sc.chat.suggestions, state: {}, done: false, gaps: resumeStrengthV2(sc.resumes[0], null).gaps.filter((g) => g.section !== "page"), ...(sc.chat.extra || {}), ...(sc.chat.extra && sc.chat.extra.polishTips ? { tips: polishTips(sc.resumes[0]) } : {}) } } }; // feat/coach-v3-ux: progress, tips, chips, finish
       return { data: { data: null } };
     },
   };

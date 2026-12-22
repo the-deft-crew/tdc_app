@@ -7,7 +7,7 @@
 // are separate buttons. One PDF job at a time; the view/download/share counters never block anything.
 import LoadingRing from "../../ui/LoadingRing";
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, StatusBar, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -18,7 +18,10 @@ import resumeApi from '../../api/resumeApi';
 import ScreenHeader from '../../ui/ScreenHeader';
 import ResumeStrength from '../../components/ResumeStrength';
 import useAction from '../../hooks/useAction';
-import { resumeName } from '../../utils/resumeRules';
+import { resumeName, fullName, titleOf } from '../../utils/resumeRules';
+import CompactProgress from './coach/CompactProgress'; // coach polish: the "n fixes" row
+import { useFixRunner } from './coach/ProfessionalCard';
+import { v4Of, verdictTone } from '../../resume/scoreV4';
 import { TEMPLATES, canonicalTemplate } from '../../services/templateService';
 import useFlag from '../../hooks/useFlag';
 import { COACH_FLAG } from '../../resume/coach';
@@ -35,14 +38,22 @@ export const EDIT_TARGETS = [
   { label: 'missing', screen: 'ResumeGapCheck', params: { next: 'preview' } },
 ];
 
-const renderMetric = (value, tint) => <ScoreRing value={value} size={52} light tint={tint} showPercent />;
+const renderMetric = (value, tint) => <ScoreRing value={value} size={40} light tint={tint} showPercent />;
+// coach polish: the header is the name, with the role on its own line (a long "name – role" was cut off)
+export function viewHeadOf(resume) {
+  const own = resume && resume.nameCustom ? String(resume.name || '').trim() : '';
+  const name = own && !/^untitled\b/i.test(own) ? own : fullName(resume) || resumeName(resume);
+  const role = String(titleOf(resume) || '').trim();
+  return { name, role: role && role !== name && name.indexOf(role) < 0 ? role : '' };
+}
 
 const ResumeViewScreen = () => {
   const route = useRoute();
   const navigation = useNavigation();
   const { resumeId } = route.params || {};
   const { requireAccount, isGuest: guestMode } = useGuestGate();
-  const { resumes, loadResume, updateResume } = useContext(ResumeContext);
+  const { resumes, loadResume, updateResume, replaceResume } = useContext(ResumeContext);
+  const [full, setFull] = useState(false); // "Preview": the PDF full screen
   const [resume, setResume] = useState(null);
   // 'loading' | 'ready' | 'error' (never an endless spinner)
   const [loadState, setLoadState] = useState('loading');
@@ -143,6 +154,7 @@ const ResumeViewScreen = () => {
   // check opens first); an older finished resume keeps download and share (the checklist is advice for it)
   const v2 = useFlag('resumeV2') === true;
   const coachV3 = useFlag('resumeCoachV3') === true; // coach v3 round 2: the V3 minimums in the gate
+  const coachV4 = useFlag('resumeCoachV4') === true; // coach polish: the fixes row
   const coachEnabled = useFlag(COACH_FLAG) === true;
   // owner (29 Nov): a sheet naming the top item, "see what's missing" opens the template step's missing tab; the page is
   // the one measured here (live). owner (17 Dec): it never blocks: "save anyway" / "share anyway" carry on
@@ -155,6 +167,10 @@ const ResumeViewScreen = () => {
   const autoDone = useRef(false);
   useEffect(() => { if (route.params?.autoDownload && resume && loadState === 'ready' && !autoDone.current) { autoDone.current = true; handleSave(); } }, [resume, loadState]); // eslint-disable-line react-hooks/exhaustive-deps
   const goEdit = (t) => (t.screen ? navigation.navigate(t.screen, { resumeId: resume._id, ...t.params }) : navigation.navigate('ResumeBuilder', { resumeId: resume._id, step: t.step }));
+  // coach polish: the fixes run here too (merge, capitals, make it professional); the rest open the builder at their step
+  const fixer = useFixRunner({ resumeId: resume?._id, resume, updateResume,
+    replaceResume: (r) => { if (replaceResume) replaceResume(r); setResume(r); },
+    onOther: (f) => resume && navigation.navigate('ResumeBuilder', { resumeId: resume._id, stepKey: f.stepKey || undefined }) });
 
   if (loadState === 'error' && !resume) {
     return (
@@ -188,6 +204,14 @@ const ResumeViewScreen = () => {
   const tpl = TEMPLATES.find((x) => x.id === canonicalTemplate(resume.template)) || TEMPLATES[0];
   const ready = pdf && pdf.key === pdfKey;
   const saveLabel = Platform.OS === 'android' ? 'Save to phone' : 'Save to Files';
+  const realResume = !!resume._id && !String(resume._id).startsWith('guest_');
+  const v4On = v2 && coachV4 && realResume;
+  const v4 = v4On ? v4Of(resume, livePage || undefined) : null;
+  const head = viewHeadOf(resume);
+  const coachOn = v2 && coachEnabled && !guestMode && realResume;
+  // "Edit with coach": the chat goes to the next fix (review), or carries on where it was
+  const editWithCoach = () => navigation.navigate('ResumeCoachChat', { resumeId: resume._id, review: true });
+  const editForm = () => navigation.navigate('ResumeBuilder', { resumeId: resume._id });
   const pageText = pages ? `${pages} page${pages === 1 ? '' : 's'}` : ready ? '' : 'making pdf…';
 
   let viewer;
@@ -226,7 +250,8 @@ const ResumeViewScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor={T.paper} />
-      <ScreenHeader title={resumeName(resume)} onBack={() => navigation.goBack()} />
+      <ScreenHeader title={head.name} onBack={() => navigation.goBack()} />
+      {head.role ? <Text style={styles.role} numberOfLines={1} maxFontSizeMultiplier={M} testID="view-role">{head.role}</Text> : null}
 
       <View style={styles.meta}>
         <ResumeStrength resume={resume} page={livePage || undefined} compact renderRing={renderMetric} style={styles.metric} onGoTo={(step, _key, stepKey) => navigation.navigate('ResumeBuilder', { resumeId: resume._id, step, stepKey })} />
@@ -234,6 +259,13 @@ const ResumeViewScreen = () => {
           <PageFillMeter resume={resume} compact renderRing={renderMetric} onPage={setLivePage} style={styles.metric} />
         ) : null}
       </View>
+      {v4 && v4.check ? (
+        <Text style={[styles.check, { color: verdictTone(v4.check.verdictKey) }]} numberOfLines={2} maxFontSizeMultiplier={M} testID="view-recruiter-check">
+          {[v4.check.verdict, v4.check.reasons && v4.check.reasons[0] ? v4.check.reasons[0].text : ''].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
+      {v4 ? <CompactProgress report={v4} bare onFix={fixer.run} disabled={fixer.busy || busy} testID="view-fixes" /> : null}
+      {fixer.card}
       <View style={styles.fileMeta}>
         <Ionicons name="document-text-outline" size={15} color={T.textMuted} />
         <Text style={styles.metaSub} maxFontSizeMultiplier={M}>{tpl.name} &middot; A4</Text>
@@ -246,12 +278,6 @@ const ResumeViewScreen = () => {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.edits} style={styles.editsBar}>
         <Text style={styles.editsLabel} maxFontSizeMultiplier={M}>edit</Text>
-        {v2 && coachEnabled && !guestMode && !String(resume._id).startsWith('guest_') && (
-          <TouchableOpacity onPress={() => navigation.navigate('ResumeCoachChat', { resumeId: resume._id, review: true })} style={[styles.chip, styles.chatChip]} accessibilityRole="button" accessibilityLabel="build by chatting">
-            <Ionicons name="chatbubble-outline" size={16} color={T.ink} />
-            <Text style={[styles.chipText, styles.chatChipText]} maxFontSizeMultiplier={M}>Build by chatting</Text>
-          </TouchableOpacity>
-        )}
         {EDIT_TARGETS.map((t) => (
           <TouchableOpacity key={t.label} onPress={() => goEdit(t)} style={styles.chip} accessibilityRole="button" accessibilityLabel={t.label === 'missing' ? 'see what is missing' : `edit ${t.label}`}>
             <Text style={styles.chipText} maxFontSizeMultiplier={M}>{t.label}</Text>
@@ -259,16 +285,25 @@ const ResumeViewScreen = () => {
         ))}
       </ScrollView>
 
-      <View style={styles.actions}>
-        <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleSave} disabled={busy} accessibilityRole="button" accessibilityLabel={saveLabel} accessibilityState={{ busy, disabled: busy }}>
+      {/* coach polish: Download PDF first, then Preview, Edit with coach, Edit form, Share */}
+      <View style={styles.actions} testID="view-actions">
+        <TouchableOpacity style={[styles.btn, styles.btnPrimary, styles.btnWide]} onPress={handleSave} disabled={busy} accessibilityRole="button" accessibilityLabel="Download PDF" accessibilityHint={saveLabel} accessibilityState={{ busy, disabled: busy }}>
           {busy ? <LoadingRing color={T.ink} /> : <Ionicons name="download-outline" size={18} color={T.ink} />}
-          <Text style={styles.btnPrimaryText} maxFontSizeMultiplier={M}>{saveLabel}</Text>
+          <Text style={styles.btnPrimaryText} maxFontSizeMultiplier={M}>Download PDF</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.btn, styles.btnGhost]} onPress={handleShare} disabled={busy} accessibilityRole="button" accessibilityLabel="Share" accessibilityState={{ busy, disabled: busy }}>
-          <Ionicons name="share-social-outline" size={18} color={T.ink} />
-          <Text style={styles.btnGhostText} maxFontSizeMultiplier={M}>Share</Text>
-        </TouchableOpacity>
+        <View style={styles.smallRow}>
+          <SmallAction icon="expand-outline" label="Preview" onPress={() => setFull(true)} />
+          {coachOn ? <SmallAction icon="chatbubble-outline" label="Edit with coach" onPress={editWithCoach} /> : null}
+          <SmallAction icon="create-outline" label="Edit form" onPress={editForm} />
+          <SmallAction icon="share-social-outline" label="Share" onPress={handleShare} disabled={busy} />
+        </View>
       </View>
+      <Modal visible={full} animationType="slide" onRequestClose={() => setFull(false)}>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+          <ScreenHeader title={head.name} onBack={() => setFull(false)} />
+          <View style={styles.viewerWrap} testID="view-full">{full ? <ChatErrorBoundary screen="preview">{viewer}</ChatErrorBoundary> : null}</View>
+        </SafeAreaView>
+      </Modal>
       {Platform.OS === 'ios' && !canSaveToFilesDialog() ? (
         <Text style={styles.hint} maxFontSizeMultiplier={M}>Save to Files opens the share list: pick &quot;Save to Files&quot;.</Text>
       ) : null}
@@ -276,7 +311,22 @@ const ResumeViewScreen = () => {
   );
 };
 
+function SmallAction({ icon, label, onPress, disabled }) {
+  return (
+    <TouchableOpacity style={styles.small} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }}>
+      <Ionicons name={icon} size={18} color={T.ink} />
+      <Text style={styles.smallText} numberOfLines={2} maxFontSizeMultiplier={M}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
+  check: { fontFamily: F.bodySemi, fontSize: 12.5, lineHeight: 17, paddingHorizontal: 16, marginTop: -2, marginBottom: 6 },
+  role: { color: T.textMuted, fontFamily: F.bodySemi, fontSize: 13, paddingHorizontal: 16, marginTop: -6, marginBottom: 6 },
+  btnWide: { flex: 0, alignSelf: 'stretch' },
+  smallRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
+  small: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: T.line, backgroundColor: T.paper, paddingHorizontal: 4 },
+  smallText: { color: T.ink, fontFamily: F.bodySemi, fontSize: 11.5, textAlign: 'center', lineHeight: 14 },
   safeArea: { flex: 1, backgroundColor: T.paper },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: T.paper },
   stateIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: T.yellowSoft },
@@ -297,7 +347,7 @@ const styles = StyleSheet.create({
   chatChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: T.yellow, borderColor: T.yellow, minHeight: 44 },
   chatChipText: { color: T.ink, fontFamily: F.bodyBold },
   chipText: { color: T.ink, fontFamily: F.bodySemi, fontSize: 13 },
-  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, backgroundColor: T.card, borderTopWidth: 1, borderTopColor: T.line },
+  actions: { flexDirection: 'column', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, backgroundColor: T.card, borderTopWidth: 1, borderTopColor: T.line },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, minHeight: 48, paddingHorizontal: 8 },
   btnPrimary: { flex: 1.4, backgroundColor: T.yellow },
   btnPrimaryText: { fontFamily: F.bodyBold, fontSize: 15, color: T.ink },

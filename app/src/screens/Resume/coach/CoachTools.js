@@ -22,6 +22,8 @@ const RULE_NAMES = { order: "newest first", capitals: "capital letters", bullets
 const show = (v) => (Array.isArray(v) ? v.join(" · ") : String(v == null ? "" : v)) || "(empty)";
 const errText = (e) => (e?.response?.status === 429 ? "that's a lot of requests. try again in a few minutes." : "the coach couldn't help right now. try again.");
 
+// coach polish: a resume with entries is edited with the coach, not built from scratch
+const hasEntries = (r) => !!r && ["education", "workExperience", "projects", "activities", "volunteering"].some((k) => Array.isArray(r[k]) && r[k].length);
 export function CoachSummary({ programme, university, targetRole, strengths = [], skills = [], onPick, leadingAction }) {
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -169,7 +171,7 @@ export function CoachBar({ resume, io, onChat, chatLoading }) {
       <View style={s.row}>
         <Button title="fix everything" variant="secondary" size="small" full={false} onPress={fixAll} loading={busy === "fix"} disabled={!!busy} accessibilityLabel="fix everything: preview the tidy-ups" />
         {!est.fits && <Button title="fit on one page" variant="secondary" size="small" full={false} onPress={fit} loading={busy === "fit"} disabled={!!busy} />}
-        {onChat && <Button title="build it by chatting" variant="ghost" size="small" full={false} onPress={onChat} loading={chatLoading} />}
+        {onChat && <Button title={hasEntries(resume) ? "edit with coach" : "build it by chatting"} variant="ghost" size="small" full={false} onPress={onChat} loading={chatLoading} />}
       </View>
       {!!msg && <Text style={s.note} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE}>{msg}</Text>}
       <Sheet visible={!!sheet} onClose={() => setSheet(null)} title={sheet?.kind === "fit" ? "fit on one page" : "fix everything"}>

@@ -23,6 +23,7 @@ import { TEMPLATES, canonicalTemplate } from '../../services/templateService';
 import useFlag from '../../hooks/useFlag';
 import { COACH_FLAG } from '../../resume/coach';
 import { ScoreRing } from './ScoreRing';
+import ChatErrorBoundary from './coach/ChatErrorBoundary';
 import PageFillMeter from '../../components/PageFillMeter';
 import MissingBlock, { blockFor } from './missing/MissingBlock';
 import { makeResumePdf, saveResumePdf, shareResumePdf, openSavedPdf, nativePdfView, canSaveToFilesDialog, resumeHtml, resumeHtmlAsync } from '../../utils/resumeFiles';
@@ -241,7 +242,7 @@ const ResumeViewScreen = () => {
       {pages > 2 ? <Text style={styles.tip} maxFontSizeMultiplier={M}>Try the Compact template to fit your resume in fewer pages.</Text> : null}
       <MissingBlock block={block?.report} action={block?.action} resume={resume} navigation={navigation} onClose={() => setBlock(null)} onContinue={() => job.run(block?.action === 'share' ? 'share' : 'save')} />
 
-      <View style={styles.viewerWrap}>{viewer}</View>
+      <View style={styles.viewerWrap}><ChatErrorBoundary screen="preview">{viewer}</ChatErrorBoundary></View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.edits} style={styles.editsBar}>
         <Text style={styles.editsLabel} maxFontSizeMultiplier={M}>edit</Text>

@@ -26,7 +26,7 @@ const EMPTY = { organisation: "", role: "", startDate: "", endDate: "", current:
 // coach (P3b, flags resumeV2 + resumeCoach): { programme, speak, onTap, onTyped } → memory joggers on top, "answer,
 // don't write" for the entry being added (its lines fill the fields below), live checks under each line
 // coach v4: assist({ onUse, title }) renders "Improve with AI" under the lines (flag resumeCoachV4)
-export default function ActivitiesStep({ kind = "activities", resume, io, registerAdd, coach = null, assist = null }) {
+export default function ActivitiesStep({ kind = "activities", resume, io, registerAdd, coach = null, assist = null, renderMove = null }) {
   const c = COPY[kind] || COPY.activities;
   const items = Array.isArray(resume?.[kind]) ? resume[kind] : [];
   const [form, setForm] = useState(EMPTY);
@@ -78,6 +78,7 @@ export default function ActivitiesStep({ kind = "activities", resume, io, regist
               {(x.bullets || []).map((b, i) => <Text key={i} style={s.bullet} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`• ${b}`}</Text>)}
             </View>
             <Pressable disabled={busy} onPress={() => edit(x)} accessibilityRole="button" accessibilityLabel={`edit ${x.organisation || x.role}`} hitSlop={8} style={s.icon}><Ionicons name="create-outline" size={18} color={T.ink} /></Pressable>
+            {renderMove ? renderMove(kind, x) : null}
             <Pressable disabled={busy} onPress={() => remove(x)} accessibilityRole="button" accessibilityLabel={`delete ${x.organisation || x.role}`} hitSlop={8} style={s.icon}><Ionicons name="trash-outline" size={18} color={T.danger} /></Pressable>
           </View>
         </Card>

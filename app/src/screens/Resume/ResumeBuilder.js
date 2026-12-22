@@ -72,6 +72,7 @@ import RoleStep from './v4/RoleStep';
 import ReviewStep from './v4/ReviewStep';
 import AssistBullets from './v4/AssistBullets';
 import AssistSummary, { SkillChips } from './v4/AssistSummary';
+import MoveEntry from './coach/MoveEntry';
 import { StepGuide, PageFillBar } from './v4/StepGuide';
 export { keyOf, indexOfKey }; // were defined here; tests and other screens import them from the builder
 const { width, height } = Dimensions.get('window');
@@ -134,6 +135,7 @@ const ResumeBuilderScreen = () => {
     fetchResumes,
     setCurrentResume,
     loadResume,
+    replaceResume,
   } = useContext(ResumeContext);
   // P3-5: every save goes through here, so the builder can show "saved ✓" (resumeV2); nothing else changes
   const [savedAt, setSavedAt] = useState(0);
@@ -862,27 +864,29 @@ const ResumeBuilderScreen = () => {
   // ============================================================
   // STEP 2: EDUCATION
   // ============================================================
-  const renderStep2 = () => renderStep2File({ addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate });
+  // coach fix (v4): "move to another section" on every saved entry, old ones too; the server's copy replaces ours
+  const renderMove = v4 ? (field, item) => <MoveEntry resumeId={currentResume?._id} field={field} item={item} onMoved={(r) => { replaceResume?.(r); setSavedAt(Date.now()); }} /> : null;
+  const renderStep2 = () => renderStep2File({ renderMove, addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate });
 
   // ============================================================
   // STEP 3: WORK EXPERIENCE
   // ============================================================
-  const renderStep3 = () => renderStep3File({ hideOldAi: v4, addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate });
+  const renderStep3 = () => renderStep3File({ renderMove, hideOldAi: v4, addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate });
 
   // ============================================================
   // STEP 4: PROJECTS
   // ============================================================
-  const renderStep4 = () => renderStep4File({ hideOldAi: v4, addHandlers, aiProj, confirmRemove, currentResume, editingProjIndex, projDesc, projGithub, projLive, projName, projTech, removeItem, requireAccount, saveItem, saveListItem, setEditingProjIndex, setProjDesc, setProjGithub, setProjLive, setProjName, setProjTech });
+  const renderStep4 = () => renderStep4File({ renderMove, hideOldAi: v4, addHandlers, aiProj, confirmRemove, currentResume, editingProjIndex, projDesc, projGithub, projLive, projName, projTech, removeItem, requireAccount, saveItem, saveListItem, setEditingProjIndex, setProjDesc, setProjGithub, setProjLive, setProjName, setProjTech });
 
   // ============================================================
   // STEP 5: CERTIFICATIONS (NEW POSITION)
   // ============================================================
-  const renderStep5 = () => renderStep5File({ addHandlers, certExpiryDate, certIssueDate, certIssuer, certName, certUrl, confirmRemove, currentResume, editingCertIndex, removeItem, saveItem, saveListItem, setCertExpiryDate, setCertIssueDate, setCertIssuer, setCertName, setCertUrl, setEditingCertIndex });
+  const renderStep5 = () => renderStep5File({ renderMove, addHandlers, certExpiryDate, certIssueDate, certIssuer, certName, certUrl, confirmRemove, currentResume, editingCertIndex, removeItem, saveItem, saveListItem, setCertExpiryDate, setCertIssueDate, setCertIssuer, setCertName, setCertUrl, setEditingCertIndex });
 
   // ============================================================
   // STEP 6: TARGET JOB (NEW POSITION)
   // ============================================================
-  const renderStep6 = () => renderStep6File({ aiSummary, currentResume, ensureResume, expandedIndustry, getTargetRoleFallback, handleSaveStep6, lastSummaryRef, requireAccount, roleSearchQuery, saveStep6, saveSummaryQuietly, setExpandedIndustry, setRoleSearchQuery, setTargetSummary, targetSummary, toggleRole, updateResume,
+  const renderStep6 = () => renderStep6File({ hideOldAi: assistOn, aiSummary, currentResume, ensureResume, expandedIndustry, getTargetRoleFallback, handleSaveStep6, lastSummaryRef, requireAccount, roleSearchQuery, saveStep6, saveSummaryQuietly, setExpandedIndustry, setRoleSearchQuery, setTargetSummary, targetSummary, toggleRole, updateResume,
     renderSummaryActions: coachOn ? (generateAction) => (
       <CoachSummary
         leadingAction={generateAction}
@@ -898,7 +902,7 @@ const ResumeBuilderScreen = () => {
   // ============================================================
   // STEP 7: SKILLS (NEW POSITION - LAST)
   // ============================================================
-  const renderStep7 = () => renderStep7File({ addSkill, aiSkills, confirmRemove, currentResume, ensureResume, getTargetRoleFallback, removeItem, requireAccount, setSkillInput, skillInput, updateResume,
+  const renderStep7 = () => renderStep7File({ hideOldAi: assistOn, addSkill, aiSkills, confirmRemove, currentResume, ensureResume, getTargetRoleFallback, removeItem, requireAccount, setSkillInput, skillInput, updateResume,
     renderSkillActions: coachOn ? (suggestionsAction) => (
       <CoachSkills leadingAction={suggestionsAction} resume={currentResume} programme={programme} targetRole={getTargetRoleFallback()} io={stepIo} />
     ) : undefined });
@@ -1142,11 +1146,11 @@ const ResumeBuilderScreen = () => {
           {assistOn && activeStep === 3 && <AssistBullets section="experience" title={[workPosition, workCompany].filter((x) => String(x || '').trim()).join(' at ')} role={roleOf(currentResume)} onUse={(line) => setWorkDesc((d) => [d, `- ${line}`].filter((x) => String(x || '').trim()).join('\n'))} />}
           {assistOn && activeStep === 4 && <AssistBullets section="projects" title={projName} role={roleOf(currentResume)} onUse={(line) => setProjDesc((d) => [d, `- ${line}`].filter((x) => String(x || '').trim()).join('\n'))} />}
           {assistOn && activeStep === 6 && <AssistSummary resumeId={currentResume?._id} ensureResume={ensureResume} role={roleOf(currentResume)} onUse={(t) => { setTargetSummary(t); ensureResume().then((r) => r?._id && updateResume(r._id, { professionalSummary: { summary: t } })).then(() => { lastSummaryRef.current = t; }).catch(() => {}); }} />}
-          {assistOn && activeStep === 7 && <SkillChips resumeId={currentResume?._id} role={roleOf(currentResume)} have={currentResume?.skills || []} onAdd={(name) => ensureResume().then((r) => r?._id && updateResume(r._id, (latest) => ({ skills: [...((latest && latest.skills) || []), { name, level: 'Intermediate' }] }))).catch(() => {})} />}
+          {assistOn && activeStep === 7 && <SkillChips resumeId={currentResume?._id} role={roleOf(currentResume)} have={currentResume?.skills || []} onAddMany={(names) => ensureResume().then((r) => r?._id && updateResume(r._id, (latest) => { const list = (latest && latest.skills) || []; const have = new Set(list.map((x) => String(x?.name || '').toLowerCase())); const add = names.filter((n) => !have.has(String(n).toLowerCase())).map((name) => ({ name, level: 'Intermediate' })); return add.length ? { skills: [...list, ...add] } : null; })).catch(() => {})} />}
           {/* P3-3 (resumeV2): coursework under education; the new sections */}
           {v2 && activeStep === 2 && <CourseworkSection resume={currentResume} io={stepIo} />}
-          {activeStep === 8 && <ActivitiesStep kind="activities" resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[8] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
-          {activeStep === 9 && <ActivitiesStep kind="volunteering" resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[9] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
+          {activeStep === 8 && <ActivitiesStep kind="activities" renderMove={renderMove} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[8] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
+          {activeStep === 9 && <ActivitiesStep kind="volunteering" renderMove={renderMove} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[9] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
           {/* P3b coach, per step */}
           {coachOn && activeStep === 1 && (
             <View>
@@ -1171,7 +1175,7 @@ const ResumeBuilderScreen = () => {
           {coachOn && activeStep === 6 && !!targetSummary.trim() && (
             <LiveCheck field="summary" text={targetSummary} onFix={setTargetSummary} />
           )}
-          {activeStep === 10 && <AwardsStep resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[10] = fn; }} />}
+          {activeStep === 10 && <AwardsStep renderMove={renderMove} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[10] = fn; }} />}
           {activeStep === 11 && <LanguagesStep resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[11] = fn; }} />}
         </View>
 

@@ -57,6 +57,7 @@ export default function renderStep5(ctx) {
               }} style={{ marginRight: 12 }}>
                 <Ionicons name="create-outline" size={20} color={T.ink} />
               </TouchableOpacity>
+              {ctx.renderMove ? ctx.renderMove('certifications', item) : null}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={`delete certification ${index + 1}`} disabled={removeItem.running} hitSlop={8} onPress={() => confirmRemove('certifications', item, 'certification', (k) => {
                 if (editingCertIndex === k) { setCertName(''); setCertIssuer(''); setCertIssueDate(''); setCertUrl(''); setCertExpiryDate(''); setEditingCertIndex(null); }
               })}>

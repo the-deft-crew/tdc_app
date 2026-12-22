@@ -25,7 +25,7 @@ export default function NextFix({ tips, onFix, disabled }) {
             </Pressable>
           )}
         </View>
-        {top.key ? <Pressable onPress={() => fix(top)} disabled={disabled} style={s.fixBtn} accessibilityRole="button" accessibilityLabel={`fix it: ${top.text}`} testID="coach-fix-it">
+        {top.key || top.move || top.stepKey ? <Pressable onPress={() => fix(top)} disabled={disabled} style={s.fixBtn} accessibilityRole="button" accessibilityLabel={`fix it: ${top.text}`} testID="coach-fix-it">
           <Text style={s.fixText} maxFontSizeMultiplier={MAX_FONT_SCALE}>fix it</Text>
         </Pressable> : null}
       </View>
@@ -42,7 +42,7 @@ export default function NextFix({ tips, onFix, disabled }) {
                   <Text style={s.rowText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{t.text}</Text>
                   {t.why ? <Text style={s.why} maxFontSizeMultiplier={MAX_FONT_SCALE}>{t.why}</Text> : null}
                 </View>
-                {t.key ? <Pressable onPress={() => fix(t)} disabled={disabled} style={s.fixBtn} accessibilityRole="button" accessibilityLabel={`fix it: ${t.text}`} testID={`coach-tip-fix-${i}`}>
+                {t.key || t.move || t.stepKey ? <Pressable onPress={() => fix(t)} disabled={disabled} style={s.fixBtn} accessibilityRole="button" accessibilityLabel={`fix it: ${t.text}`} testID={`coach-tip-fix-${i}`}>
                   <Text style={s.fixText} maxFontSizeMultiplier={MAX_FONT_SCALE}>fix it</Text>
                 </Pressable> : null}
               </View>

@@ -25,7 +25,10 @@ import Button from "../../ui/Button";
 import { ResumeContext } from "../../context/ResumeContext";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
 import { meterStart, meterAdd, meterCheck, SPEAK_FLAG } from "../../resume/coach";
-import { chatStart, chatSay, chatKeep, chatNext, strengthOf, useScoreOpts } from "../../resume/strength";
+import { chatStart, chatSay, chatKeep, chatNext, chatMove, strengthOf, useScoreOpts } from "../../resume/strength";
+import EntryCard, { textOf } from "./coach/EntryCard"; // coach fix: safe cards with edit / move / delete, the confirm card
+import ChatErrorBoundary from "./coach/ChatErrorBoundary"; // coach fix: "something went wrong. your data is safe."
+import { SkillChips } from "./v4/AssistSummary"; // coach fix: the skills question shows 10–15 chips to pick from
 import useFlag from "../../hooks/useFlag";
 import { funnel } from "../../analytics/funnel";
 import SuggestionList from "./coach/SuggestionList";
@@ -81,6 +84,7 @@ export default function ResumeCoachChat() {
   const [resumedAt, setResumedAt] = useState(null); // { n, of } when the chat reopened mid-way
   const [typing, setTyping] = useState(false); // fix/coach-fix-on-focus: the answer box is focused (the tip card steps aside)
   const [msgs, setMsgs] = useState([]);
+  const [chatState, setChatState] = useState(null); // coach fix: { topic, phase } (the skills question shows the chips)
   const [sug, setSug] = useState(null); // { kind, field, entryId, items, single }
   const [done, setDone] = useState(false);
   const [gaps, setGaps] = useState([]);
@@ -130,6 +134,7 @@ export default function ResumeCoachChat() {
     setChips(Array.isArray(d.chips) ? d.chips : []);
     setFinishCard(d.finish && typeof d.finish.after === "number" ? d.finish : null);
     setV4Chat(d.v4 && typeof d.v4.score === "number" ? d.v4 : null);
+    setChatState(d.state && typeof d.state === "object" ? d.state : null);
     if (d.resume && replaceResume) replaceResume(d.resume);
   };
   const run = async (fn, opts) => {
@@ -210,12 +215,50 @@ export default function ResumeCoachChat() {
   const nextQ = () => run(() => chatNext(resumeId));
   // "fix it" / "do it now": the chat asks that question (the server focuses the tip's gap or suggestion by its key)
   const fixTip = (t) => {
-    if (!t || !t.key) return;
+    if (!t) return;
+    // coach fix: "move … to projects" (an entry in the wrong section), or a fix only the builder can make (the page)
+    if (t.move && t.move.entryId) { moveCard({ field: t.move.field, entryId: t.move.entryId }, t.move.to); return; }
+    if (!t.key) { if (t.stepKey && resumeId) navigation.navigate("ResumeBuilder", { resumeId, stepKey: t.stepKey }); return; }
     setResumedAt(null);
     followLatest();
     run(() => chatStart(resumeId, { topic: t.key, entryId: t.entryId || undefined }), { replace: true });
   };
 
+  // coach fix: a card's move / delete (undo). The old card says where it went; the coach carries on from where it was.
+  const onResume = (card) => !!(resume && card && card.entryId && (resume[card.field] || []).some((e) => e && String(e._id) === String(card.entryId)));
+  const moveCard = (card, to) => {
+    if (!card || !card.entryId) return;
+    followLatest();
+    run(async () => {
+      const d = await chatMove(resumeId, { field: card.field, entryId: card.entryId, to });
+      setMsgs((ms) => ms.map((m) => (m.card && String(m.card.entryId) === String(card.entryId) ? { ...m, card: { ...m.card, ...(to === "delete" ? { removed: true } : { movedAway: to }) } } : m)));
+      return d;
+    });
+  };
+  // the confirm card: save / move go back to the coach as the answer; edit puts the answer back in the box
+  const confirmChoice = (choice, card) => {
+    if (choice === "edit") { setAnswer(textOf(card && card.text, 1500) || ""); setTyping(true); return; }
+    send(choice);
+  };
+  const STEP_OF = { certifications: "certifications", awards: "awards", languages: "languages", education: "education" };
+  const editCard = (card) => {
+    if (LINE_KEY[card.field] || card.field === "projects" || card.field === "education") openEdit(card);
+    else if (resumeId) navigation.navigate("ResumeBuilder", { resumeId, stepKey: STEP_OF[card.field] || "review" });
+  };
+  // the skills question: the chips the student picks are added together
+  const addSkills = async (names) => {
+    try {
+      let added = 0;
+      await updateResume(resumeId, (latest) => {
+        const list = (latest && latest.skills) || [];
+        const have = new Set(list.map((x) => String((x && x.name) || "").toLowerCase()));
+        const add = names.filter((n) => !have.has(String(n).toLowerCase())).map((name) => ({ name, level: "" }));
+        added = add.length;
+        return add.length ? { skills: [...list, ...add] } : null;
+      });
+      if (added) setMsgs((m) => [...m, { from: "tdc", text: `added ${added} skill${added === 1 ? "" : "s"} ✓ say "skip" when you're done, or add more.` }]);
+    } catch { setErr("those skills weren't saved. try again."); }
+  };
   const openEdit = (card) => { setEditError(""); setEditing(card); setEditText(cardLines(resume, card).join("\n")); };
   const saveEdit = async () => {
     const card = editing;
@@ -232,6 +275,8 @@ export default function ResumeCoachChat() {
     } catch { setEditError("that edit wasn't saved. try again."); }
   };
 
+  let lastMe = -1;
+  msgs.forEach((m, i) => { if (m && m.from === "me") lastMe = i; });
   // coach v4: the server's V4 (it has the measured page) or the same score worked out here
   const local = resume ? v4Of(resume) : null;
   const v4 = v4Chat || local;
@@ -295,6 +340,7 @@ export default function ResumeCoachChat() {
         </View>
       ) : null}
       <KeyboardAvoidingView style={s.chatLayout} behavior="padding">
+        <ChatErrorBoundary screen="chat" onRetry={() => setRetry((n) => n + 1)}>
         <ScrollView
           ref={scroll}
           style={s.transcript}
@@ -307,16 +353,16 @@ export default function ResumeCoachChat() {
           keyboardDismissMode="on-drag"
           testID="resume-chat-transcript"
         >
-          {msgs.map((m, i) => (m.card && m.card.section === "known" ? (
+          {msgs.map((m, i) => (!m || typeof m !== "object" ? null : m.card && typeof m.card === "object" && m.card.section === "known" ? (
             // fix/coach-v3-flow: what tdc already had (account, profile, saved resume), each item editable in the builder
             <View key={i} style={s.knownCard} testID="chat-card-known">
               <View style={s.cardHead}>
                 <Ionicons name="information-circle-outline" size={18} color={T.ink} />
-                <Text style={s.knownTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.card.title}</Text>
+                <Text style={s.knownTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>{textOf(m.card.title)}</Text>
               </View>
-              {(Array.isArray(m.card.items) ? m.card.items : (m.card.lines || []).map((l) => ({ label: l, value: "" }))).map((it, j) => (
+              {(Array.isArray(m.card.items) ? m.card.items : (Array.isArray(m.card.lines) ? m.card.lines : []).map((l) => ({ label: l, value: "" }))).filter((it) => it && typeof it === "object").map((it, j) => (
                 <View key={j} style={s.knownRow}>
-                  <Text style={[s.cardLine, s.knownLine]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{it.value ? `${it.label}: ${it.value}` : it.label}</Text>
+                  <Text style={[s.cardLine, s.knownLine]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{textOf(it.value) ? `${textOf(it.label)}: ${textOf(it.value)}` : textOf(it.label)}</Text>
                   {it.step && resumeId ? (
                     <Pressable onPress={() => navigation.navigate("ResumeBuilder", { resumeId, stepKey: it.step })} hitSlop={8} accessibilityRole="button" accessibilityLabel={`edit ${it.label}`} style={[s.editBtn, { minHeight: 44 }]}>
                       <Ionicons name="create-outline" size={16} color={T.ink} />
@@ -325,16 +371,8 @@ export default function ResumeCoachChat() {
                 </View>
               ))}
             </View>
-          ) : m.card ? (
-            <View key={i} style={s.card} testID={`chat-card-${m.card.section}`}>
-              <View style={s.cardHead}>
-                <Ionicons name="checkmark-circle" size={18} color={T.success} />
-                <Text style={s.cardTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>added to {m.card.section} ✓</Text>
-                {m.card.entryId ? <Pressable onPress={() => openEdit(m.card)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`edit ${m.card.title}`} style={[s.editBtn, { minHeight: 44 }]}><Ionicons name="create-outline" size={18} color={T.ink} /><Text style={s.editText} maxFontSizeMultiplier={MAX_FONT_SCALE}>edit</Text></Pressable> : null}
-              </View>
-              <Text style={s.cardBody} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.card.title}</Text>
-              {(m.card.lines || []).map((l, j) => <Text key={j} style={s.cardLine} maxFontSizeMultiplier={MAX_FONT_SCALE}>• {l}</Text>)}
-            </View>
+          ) : m.card && typeof m.card === "object" ? (
+            <EntryCard key={i} card={m.card} live={m.card.confirm ? i > lastMe : onResume(m.card)} disabled={busy} onEdit={editCard} onMove={moveCard} onDelete={(c) => moveCard(c, "delete")} onConfirm={confirmChoice} />
           ) : (
             ux ? (
               <UxMessage key={i} m={m} />
@@ -343,11 +381,14 @@ export default function ResumeCoachChat() {
               {m.from !== "me" && <View style={s.avatar}><Ionicons name="chatbubble-ellipses-outline" size={16} color={T.ink} /></View>}
               <View style={[s.msg, m.from === "me" ? s.me : s.tdc]}>
                 <Text style={s.speaker} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.from === "me" ? "You" : "Resume coach"}</Text>
-                <Text style={s.msgText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.text}</Text>
+                <Text style={s.msgText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{textOf(m.text, 2000)}</Text>
               </View>
             </View>
             )
           )))}
+          {ux && ready && !done && !sug && v4Chat && chatState && chatState.topic === "skills" && resumeId ? (
+            <SkillChips resumeId={resumeId} role={(resume && resume.targetJob && resume.targetJob.jobTitle) || ""} have={(resume && resume.skills) || []} onAddMany={addSkills} />
+          ) : null}
           {sug && ux && (
             <BulletPreview key={(sug.items || []).join("|")} sug={sug} onKeep={keep} onRetry={() => send("try again")} disabled={busy} />
           )}
@@ -361,6 +402,7 @@ export default function ResumeCoachChat() {
             </View>
           )}
         </ScrollView>
+        </ChatErrorBoundary>
         {ux && ready && !done && !sug && (
           <>
             <QuickReplies chips={chips} onPick={(c) => send(c)} disabled={busy} />
@@ -478,9 +520,10 @@ function UxMessage({ m }) {
   if (!mine && m.guide && typeof m.guide === "object") return <GuideCard g={m.guide} />;
   if (!mine && m.answer && typeof m.answer === "object") return <AnswerBubble a={m.answer} />;
   if (!mine && m.tip && typeof m.tip === "object") return <InlineTip t={m.tip} />;
-  const [main, hint] = mine ? [m.text, ""] : splitHint(m.text);
+  const txt = textOf(m.text, 2000);
+  const [main, hint] = mine ? [txt, ""] : splitHint(txt);
   return (
-    <View style={[s.messageRow, mine && s.myRow]} accessible accessibilityLabel={`${mine ? "you" : "coach"}: ${m.text}`}>
+    <View style={[s.messageRow, mine && s.myRow]} accessible accessibilityLabel={`${mine ? "you" : "coach"}: ${txt}`}>
       {!mine && <View style={s.uxDot} />}
       <View style={[s.uxMsg, mine ? s.uxMe : s.uxTdc]}>
         <Text style={s.uxText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{main}</Text>

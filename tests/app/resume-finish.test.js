@@ -84,7 +84,7 @@ function setup({ params = { resumeId: "r1" }, api = {}, rnExtra = {}, mocks = {}
     const dash = H.read("app/src/screens/Resume/ResumeDashboard.js");
     ok(/const feedbackOn = useFlag\("resumeFeedback"\) === true && resumeV2;/.test(dash) && /\{feedbackOn && \(/.test(dash), "dashboard: 'get recruiter feedback' only with resumeV2 + resumeFeedback");
     const b = H.read("app/src/screens/Resume/ResumeBuilder.js");
-    ok(/useEffect\(\(\) => \{ if \(v2 && startKey && KEY_TO_ID\[startKey\]\) setActiveStep\(KEY_TO_ID\[startKey\]\); \}, \[v2, startKey\]\);/.test(b), "builder: stepKey opens that section only with resumeV2 (the step param as before)");
+    ok(/else if \(v2 && startKey && KEY_TO_ID\[startKey\]\) setActiveStep\(KEY_TO_ID\[startKey\]\);/.test(b) && /if \(v4 && startKey && stepForKey\(startKey, currentResume\)\)/.test(b), "builder: stepKey opens that section only with resumeV2 (coach v4: its own steps too; the step param as before)");
     ok(/name="ResumeFeedback"/.test(H.read("app/src/navigation/ResumeNavigator.js")) && H.read("app/src/navigation/DrawerNavigator.js").includes("...RESUME_FULLSCREEN_ROUTES"), "ResumeFeedback registered (full screen)");
   }
   console.log("── verified by tdc");

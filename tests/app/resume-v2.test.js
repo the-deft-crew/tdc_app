@@ -144,7 +144,7 @@ global.__DEV__ = false;
   ok(/step 1 of 11/.test(text(m)) && !/min left/.test(text(m)) && !btn(m, "step 2: Education"), "a progress line ('step 1 of 11', no minutes until they are measured) instead of the step icons");
   ok(H.read("app/src/screens/Resume/ResumeBuilder.js").includes("<KeyboardAwareScrollView key={activeStep}"), "each section gets a fresh scroll view so it opens at the top");
   // resume full fix: a saved resume shows the page measured on the real render (the estimate only before it is saved)
-  ok(/measuring your page/.test(text(m)) && H.find(m.tree, (n) => n.props?.testID === "page-fill-meter"), "the page meter shows (measured on the real render)");
+  ok(/your resume fills \d+% of the page/.test(text(m)) && !/measuring/.test(text(m)) && H.find(m.tree, (n) => n.props?.testID === "page-fill-meter"), "the page meter shows the line estimate until the real render is measured (coach v4: never 'measuring')");
   const meterWeb = H.find(m.tree, (n) => n.type === "WebView" && typeof n.props.onMessage === "function" && /tdc-page/.test(n.props.injectedJavaScript || ""));
   meterWeb.props.onMessage({ nativeEvent: { data: JSON.stringify({ type: "tdc-page", fill: 0.42, pages: 1, overflow: 0 }) } }); await H.tick(2); m.rerender();
   ok(/your resume fills 42% of the page/.test(text(m)), "…'your resume fills 42% of the page' once measured", text(m).slice(0, 200));
@@ -284,6 +284,6 @@ global.__DEV__ = false;
   // P5-4: the empty state's "create resume" (polishEmptyStates) is the third way in, to the same screen
   ok((dash.match(/navigation\.navigate\(newResumeScreen\)/g) || []).length === 3 && /const newResumeScreen = resumeV2 \? 'ResumeStart' : 'ResumeBuilder';/.test(dash), "dashboard: new resume → ResumeStart with the flag, the builder without");
   ok(/name="ResumeStart"/.test(H.read("app/src/navigation/ResumeNavigator.js")) && H.read("app/src/navigation/DrawerNavigator.js").includes("...RESUME_FULLSCREEN_ROUTES"), "ResumeStart is registered (full screen)");
-  ok(/onGoTo\(m\.step, m\.key, m\.stepKey\)/.test(H.read("app/src/components/ResumeStrength.js")), "ResumeStrength passes the step key (older callers ignore it)");
+  ok(/onGoTo\?\.\(stepOfKey\(stepKey\), key, stepKey\)/.test(H.read("app/src/components/ResumeStrength.js")), "ResumeStrength passes the step key (older callers ignore it)");
   done();
 })().catch((e) => { console.error(e); process.exit(1); });

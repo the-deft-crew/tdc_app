@@ -46,7 +46,9 @@ import CareerInvites from "../../components/CareerInvites";
 import useAction from '../../hooks/useAction';
 import { TIMEOUT, withTimeout } from '../../config/timeouts';
 import ResumeStrength from "../../components/ResumeStrength";
-import { resumeStrength, resumeName } from "../../utils/resumeRules";
+import { resumeName } from "../../utils/resumeRules";
+// coach v4 (22 Dec): the V4 score replaces the strength % and the AI "ats" number everywhere on this screen
+import { v4Of, toneOf } from "../../resume/scoreV4";
 import { makeResumePdf, saveResumePdf, openSavedPdf } from "../../utils/resumeFiles";
 import MissingBlock, { blockFor } from "./missing/MissingBlock";
 import { ScoreRing } from "./ScoreRing";
@@ -392,7 +394,7 @@ ${resume?.professionalSummary?.summary || ''}
 🎓 Education: ${resume?.education?.length || 0} degrees
 🔧 Skills: ${resume?.skills?.map(s => s.name).join(', ') || 'None listed'}
 
-Resume strength: ${resumeStrength(resume).score}%
+Resume score: ${v4Of(resume).score}/100 (${v4Of(resume).label})
       `;
       const result = await Share.share({
         message: shareMessage,
@@ -830,6 +832,7 @@ const resumeApi = resumeApiModule.default || resumeApiModule.resumeApi || resume
   const hasResumes = safeResumes.length > 0;
   const atsScore = selectedResume?.careerProfile?.atsScore;
   const hasAts = typeof atsScore === 'number' && atsScore > 0;
+  const selV4 = selectedResume ? v4Of(selectedResume) : null;
   const atsKeywords = Array.isArray(selectedResume?.careerProfile?.atsKeywords)
     ? selectedResume.careerProfile.atsKeywords
     : [];
@@ -933,8 +936,8 @@ const resumeApi = resumeApiModule.default || resumeApiModule.resumeApi || resume
                         <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[RD.chipText, on && RD.chipTextOn]} numberOfLines={1}>
                           {resumeName(resume)}
                         </Text>
-                        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[RD.chipPct, on && RD.chipTextOn]} accessibilityLabel={`resume strength ${resumeStrength(resume).score} percent`}>
-                          strength {resumeStrength(resume).score}%
+                        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[RD.chipPct, on && RD.chipTextOn]} accessibilityLabel={`resume score ${v4Of(resume).score} out of 100`}>
+                          score {v4Of(resume).score}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -967,12 +970,12 @@ const resumeApi = resumeApiModule.default || resumeApiModule.resumeApi || resume
                     <View style={RD.dark}>
                       <View style={RD.darkTop}>
                         <ScoreRing
-                          value={hasAts ? atsScore : resumeStrength(selectedResume).score}
-                          label={hasAts ? 'ats' : 'strength'}
+                          value={selV4.score}
+                          label="score"
                         />
                         <View style={{ flex: 1 }}>
                           <Text style={RD.darkLabel}>
-                            {hasAts ? 'ats compatibility score' : 'resume strength'}
+                            {`resume score · ${selV4.label}`}
                           </Text>
                           <Text style={RD.darkName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                             {resumeName(selectedResume)}
@@ -986,11 +989,11 @@ const resumeApi = resumeApiModule.default || resumeApiModule.resumeApi || resume
                             <View
                               style={[
                                 RD.statusDot,
-                                { backgroundColor: getStatusColor(resumeStrength(selectedResume).score) },
+                                { backgroundColor: toneOf(selV4.labelKey) },
                               ]}
                             />
                             <Text style={RD.darkSub}>
-                              {getStatusText(resumeStrength(selectedResume).score).toLowerCase()}
+                              {selV4.label}
                             </Text>
                           </View>
                         </View>
@@ -1001,7 +1004,7 @@ const resumeApi = resumeApiModule.default || resumeApiModule.resumeApi || resume
                         resume={selectedResume}
                         dark
                         style={{ marginTop: 12 }}
-                        onGoTo={(step) => navigation.navigate('ResumeBuilder', { resumeId: selectedResume._id, step })}
+                        onGoTo={(step, _key, stepKey) => navigation.navigate('ResumeBuilder', { resumeId: selectedResume._id, step, stepKey })}
                       />
 
                       <View style={RD.statsRow}>

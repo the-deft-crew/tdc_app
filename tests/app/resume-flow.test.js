@@ -78,24 +78,26 @@ global.__DEV__ = false;
     const { rn } = H.makeRN();
     const load = H.loader({ react: React, "react-native": rn, "@expo/vector-icons": { Ionicons: "Icon" } });
     const { default: Strength, STRENGTH_LINE } = load(path.join(H.SRC, "components/ResumeStrength.js"));
-    const rules = load(path.join(H.SRC, "utils/resumeRules.js"));
+    const V4 = load(path.join(H.SRC, "utils/resumeScoreV4.js"));
     const resume = { personalInfo: { firstName: "Ayesha", email: "a@b.co" }, workExperience: [{ company: "Acme", position: "HR Intern" }], skills: [{ name: "Excel" }, { name: "Hiring" }, { name: "Payroll" }] };
     const went = [];
     const m = mount(React.createElement(Strength, { resume, onGoTo: (step, key) => went.push([step, key]) }));
     await H.tick(5);
-    const score = rules.resumeStrength(resume).score;
-    ok(new RegExp(`resume strength.*${score}%`).test(H.textOf(m.tree)) && H.textOf(m.tree).includes(STRENGTH_LINE), `labelled "resume strength ${score}%" with a line saying what it means`);
+    const score = V4.scoreV4(resume).score; // coach v4: the V4 score, the same on every screen
+    ok(new RegExp(`resume score.*${score}/100`).test(H.textOf(m.tree)) && /needs work|getting there|strong|ready to send/.test(H.textOf(m.tree)) && !/resume strength|resume quality/.test(H.textOf(m.tree)), `labelled "resume score ${score}/100" with its V4 label`);
+    void STRENGTH_LINE;
     const modal = () => H.find(m.tree, (n) => n.type === "Modal");
     ok(modal().props.visible === false, "the list is closed until tapped");
     H.find(m.tree, (n) => n.props?.testID === "resume-strength").props.onPress();
     await H.tick(5);
     const list = H.textOf(modal());
-    ok(modal().props.visible && /add 2 more skills/.test(list) && /add dates to your experience at HR Intern at Acme/.test(list) && /add your phone number/.test(list), "tap: exactly what is missing ('add 2 more skills', 'add dates to your experience …')", list);
-    H.byLabel(m.tree, "go to field: add 2 more skills").props.onPress();
-    ok(went[0]?.[0] === 7 && went[0]?.[1] === "skills", "'go to field' opens that builder step");
+    ok(modal().props.visible && /fix these first/.test(list) && ["contact", "summary", "experience", "projects", "education", "skills", "page", "ats"].every((k) => H.find(modal(), (n) => n.props?.testID === `part-${k}`)), "tap: the top fixes, then every part with its points", list);
+    const fixSkills = H.find(modal(), (n) => /^fix this: /.test(n.props?.accessibilityLabel || "") && n.props?.accessibilityLabel && H.find(modal(), (p) => p.props?.testID === "part-skills"));
+    H.find(H.find(modal(), (n) => n.props?.testID === "part-skills"), (n) => /^fix this: /.test(n.props?.accessibilityLabel || "")).props.onPress();
+    ok(!!fixSkills && went[0]?.[0] === 7 && went[0]?.[1] === "skills", "'fix this' opens that builder step", JSON.stringify(went));
     m.unmount();
     const D = H.read("app/src/screens/Resume/ResumeDashboard.js") + H.read("app/src/screens/Resume/ResumeShare.js") + H.read("app/src/screens/Resume/ViewResume.js");
-    ok(!/completionPercentage \|\| 0\}%/.test(D) && !/% Complete/.test(D) && /resumeStrength\(/.test(D), "dashboard, share and preview show 'resume strength' from the shared rules (no bare '% complete')");
+    ok(!/completionPercentage \|\| 0\}%/.test(D) && !/% Complete/.test(D) && !/resumeStrength\(/.test(D) && /v4Of\(/.test(D), "coach v4: dashboard, share and preview show the V4 score (no strength %, no bare '% complete')");
     ok(!/firstName \|\| 'untitled'|'Untitled'/.test(D) && /resumeName\(/.test(D), "resumes are shown by their name, never 'untitled'");
   }
 

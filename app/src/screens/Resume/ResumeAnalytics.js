@@ -25,6 +25,7 @@ import { LineChart, PieChart } from 'react-native-chart-kit';
 
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
 import ScreenHeader from "../../ui/ScreenHeader";
+import { v4Of, toneOf } from "../../resume/scoreV4"; // coach v4: the one score (no strength / completeness %)
 const { width } = Dimensions.get('window');
 
 const ResumeAnalyticsScreen = () => {
@@ -36,6 +37,7 @@ const ResumeAnalyticsScreen = () => {
   const { resumes, currentResume, loading, getAnalytics, updateResume } = useContext(ResumeContext);
 
   const [resume, setResume] = useState(null);
+  const v4 = v4Of(resume || {});
   const [analytics, setAnalytics] = useState({
     views: 0,
     downloads: 0,
@@ -274,8 +276,8 @@ const ResumeAnalyticsScreen = () => {
 ===========================
 
 Resume: ${resume?.personalInfo?.firstName || ''} ${resume?.personalInfo?.lastName || ''}
-Completeness: ${analytics.completeness || 0}%
-Strength Score: ${analytics.strength || 0}%
+Resume score: ${v4Of(resume).score}/100 (${v4Of(resume).label})
+Page: ${v4Of(resume).page.percent}% of one page
 
 📈 Engagement Stats:
 - Views: ${analytics.views || 0}
@@ -374,13 +376,13 @@ ${analytics.improvements?.map(i => `- ${i.title}: ${i.description}`).join('\n') 
           {/* Quick Stats */}
           <View style={styles.quickStats}>
             <View style={styles.quickStat}>
-              <Text style={styles.quickStatValue}>{analytics.completeness || 0}%</Text>
-              <Text style={styles.quickStatLabel}>completeness</Text>
+              <Text style={styles.quickStatValue}>{v4.page.percent}%</Text>
+              <Text style={styles.quickStatLabel}>of a page</Text>
               <View style={styles.quickStatBar}>
                 <View 
                   style={[
                     styles.quickStatBarFill, 
-                    { width: `${Math.min(analytics.completeness || 0, 100)}%` }
+                    { width: `${Math.min(v4.page.percent || 0, 100)}%` }
                   ]} 
                 />
               </View>
@@ -388,14 +390,14 @@ ${analytics.improvements?.map(i => `- ${i.title}: ${i.description}`).join('\n') 
             <View style={styles.quickStatDivider} />
             <View style={styles.quickStat}>
               <Text style={[styles.quickStatValue, { color: T.success }]}>
-                {analytics.strength || 0}%
+                {v4.score}/100
               </Text>
-              <Text style={styles.quickStatLabel}>strength</Text>
+              <Text style={styles.quickStatLabel}>{`score · ${v4.label}`}</Text>
               <View style={styles.quickStatBar}>
                 <View 
                   style={[
                     styles.quickStatBarFill, 
-                    { width: `${Math.min(analytics.strength || 0, 100)}%`, backgroundColor: T.success }
+                    { width: `${Math.min(v4.score || 0, 100)}%`, backgroundColor: toneOf(v4.labelKey) }
                   ]} 
                 />
               </View>

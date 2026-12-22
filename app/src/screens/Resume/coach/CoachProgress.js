@@ -1,20 +1,24 @@
 // app/src/screens/Resume/coach/CoachProgress.js (feat/coach-v3-ux): the coach chat's one compact header.
-//   "your resume: 19% · getting started", a slim bar and 5 section chips (role · education · projects · experience ·
+//   "your resume: 19/100 · needs work", a slim bar and 5 section chips (role · education · projects · experience ·
 //   summary) marked ✓ done / • to do / – not applicable; a chip opens that part of the builder. Collapsible: the state
 //   is remembered on the phone. Soft tdc colours only (yellow / ink), never red. The server sends progress
-//   (services/resumeChatUx.js); the label: 0–39 getting started, 40–59 getting there, 60–79 good, 80+ strong.
+//   (services/resumeChatUx.js). Coach v4 (22 Dec): the V4 score and its labels (0–39 needs work, 40–69 getting there,
+//   70–84 strong, 85+ ready to send) and the recruiter check line; the old friendly labels are gone.
 import React, { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView, StyleSheet, LayoutAnimation, AccessibilityInfo } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
+import { labelOf } from "../../../utils/resumeScoreV4";
+import { verdictTone } from "../../../resume/scoreV4";
 
 export const COLLAPSE_KEY = "tdc.coach.progressCollapsed";
-export const friendlyLabel = (score) => (score >= 80 ? "strong" : score >= 60 ? "good" : score >= 40 ? "getting there" : "getting started");
+// the V4 label of a score (the name is kept for older imports)
+export const friendlyLabel = (score) => labelOf(Math.max(0, Math.min(100, Math.round(Number(score) || 0)))).text;
 const MARK = { done: "✓", todo: "•", na: "–" };
 const SAY = { done: "done", todo: "to do", na: "not applicable" };
 
-export default function CoachProgress({ progress, onChip }) {
+export default function CoachProgress({ progress, onChip, check = null }) {
   const [collapsed, setCollapsed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -34,14 +38,17 @@ export default function CoachProgress({ progress, onChip }) {
   return (
     <View style={s.wrap} testID="coach-progress">
       <Pressable onPress={toggle} style={s.head} accessibilityRole="button" accessibilityState={{ expanded: !collapsed }}
-        accessibilityLabel={`your resume: ${score} percent, ${label}. ${collapsed ? "show" : "hide"} sections`}>
+        accessibilityLabel={`your resume: ${score} out of 100, ${label}. ${collapsed ? "show" : "hide"} sections`}>
         <View style={s.dot} />
-        <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE} testID="coach-progress-score">{`your resume: ${score}% · ${label}`}</Text>
+        <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE} testID="coach-progress-score">{`your resume: ${score}/100 · ${label}`}</Text>
         <Ionicons name={collapsed ? "chevron-down" : "chevron-up"} size={16} color={T.ink} />
       </Pressable>
       <View style={s.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={[s.fill, { width: `${score}%` }]} />
       </View>
+      {!collapsed && check && check.verdict ? (
+        <Text style={[s.check, { color: verdictTone(check.verdictKey) }]} maxFontSizeMultiplier={MAX_FONT_SCALE} testID="coach-progress-check">{`recruiter check: ${check.verdict}`}</Text>
+      ) : null}
       {!collapsed && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipScroll} contentContainerStyle={s.chips} testID="coach-progress-sections">
           {(progress.sections || []).map((c) => (
@@ -70,4 +77,5 @@ const s = StyleSheet.create({
   chipNa: { backgroundColor: T.sand },
   chipText: { fontFamily: F.bodySemi, fontSize: 12, color: T.ink },
   chipTextNa: { color: T.textMuted },
+  check: { fontFamily: F.bodySemi, fontSize: 12.5, marginTop: 6 },
 });

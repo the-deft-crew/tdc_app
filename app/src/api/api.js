@@ -138,6 +138,8 @@ api.interceptors.request.use(
         }
       }
 
+      // coach v4: every resume call says which coach this app shows (no AI hiring verdicts for it)
+      if (/^\/?resume/.test(String(config.url || '')) && !config.headers['X-Resume-Client']) config.headers['X-Resume-Client'] = 'coach-v3, coach-v4';
       config.headers['Cache-Control'] = 'no-cache';
       config.headers['Pragma'] = 'no-cache';
 

@@ -121,13 +121,15 @@ export function readyChecklist(resume = {}, { spellingLeft = 0, atsSafe = true, 
   const pi = resume.personalInfo || {};
   // resume full fix (resumeV2): the minimums of strength v2 and the measured page come first
   const strong = v2 ? require("../utils/resumeRules").resumeStrengthV2(resume, page) : null;
+  // coach v4: the number shown is the V4 score (the minimums above are still the list)
+  const v4s = v2 ? require("../utils/resumeScoreV4").scoreV4(resume, page && typeof page.fill === "number" ? { page } : {}).score : 0;
   const entries = ["workExperience", "education", "projects", "activities", "volunteering"].flatMap((k) => (Array.isArray(resume[k]) ? resume[k] : []).filter((e) => e && Object.values(e).some((v) => str(typeof v === "string" ? v : ""))));
   const est = pageEstimate(resume);
   const role = str(resume.targetJob?.jobTitle || (Array.isArray(resume.targetJobs) ? resume.targetJobs[0]?.jobTitle : ""));
   const summary = str(resume.professionalSummary?.summary).toLowerCase();
   const roleWords = role.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3);
   return [
-    ...(strong ? [{ key: "strength", text: strong.gaps.filter((g) => g.section !== "page").length ? `${strong.gaps.filter((g) => g.section !== "page").length} required ${strong.gaps.filter((g) => g.section !== "page").length === 1 ? "item" : "items"} to add (resume strength ${strong.score}%)` : `every minimum met (resume strength ${strong.score}%)`, ok: !strong.gaps.some((g) => g.section !== "page") }] : []),
+    ...(strong ? [{ key: "strength", text: strong.gaps.filter((g) => g.section !== "page").length ? `${strong.gaps.filter((g) => g.section !== "page").length} required ${strong.gaps.filter((g) => g.section !== "page").length === 1 ? "item" : "items"} to add (resume score ${v4s}/100)` : `every minimum met (resume score ${v4s}/100)`, ok: !strong.gaps.some((g) => g.section !== "page") }] : []),
     { key: "contact", text: "contact details complete", ok: !!(str(pi.firstName) && str(pi.email) && str(pi.phone)) },
     strong && strong.page.measured ? { key: "pages", text: strong.page.pages > 1 ? `runs onto ${strong.page.pages} pages (one is best)` : `fills ${Math.round(strong.page.fill * 100)}% of one page`, ok: strong.page.pages === 1 && strong.page.fill >= 0.85 }
       : { key: "pages", text: est.fits ? "fits on one page" : `about ${est.pages} pages (one is best for internships)`, ok: est.fits },

@@ -111,7 +111,7 @@ const page = async (t, m, p) => { t.meters[t.meters.length - 1].onPage(p); await
   t = setup({ params: { resumeId: "r2", next: "finish", finishTo: "ResumeView" }, resumes: [STRONG_FRESHER] });
   m = t.mount(t.React.createElement(t.Screen.default));
   await H.tick(5); await page(t, m, { fill: 0.91, pages: 1 });
-  ok(/^100%/.test(H.textOf(H.find(m.tree, (n) => /resume strength/.test(n.props?.accessibilityLabel || "")))) && cont().props.disabled === false && cont().props.title === "finish my resume", "no work experience, every minimum and 91% of the page: 100%, continue unlocked", txt().slice(0, 200));
+  ok(Number(H.textOf(H.find(m.tree, (n) => /^resume score \d+ out of 100/.test(n.props?.accessibilityLabel || "")))) >= 70 && cont().props.disabled === false && cont().props.title === "finish my resume", "no work experience, every minimum and 91% of the page: a strong V4 score (no %), continue unlocked", txt().slice(0, 200));
   cont().props.onPress();
   ok(t.nav.calls.some((c) => c[0] === "replace" && c[1] === "ResumeView" && c[2].checked === true), "continue → the finish (here: the preview, the moment was shown before)");
   m.unmount();
@@ -160,7 +160,7 @@ const page = async (t, m, p) => { t.meters[t.meters.length - 1].onPage(p); await
     const mm = mount(React.createElement(Meter.default, { resume, onPage: (p) => seen.push(p) }));
     await H.tick(5); mm.rerender();
     const web = H.find(mm.tree, (n) => n.type === "WebView");
-    ok(web && /tdc-page/.test(web.props.injectedJavaScript) && /<main class="page">/.test(web.props.source.html) && /measuring your page/.test(H.textOf(mm.tree)), "a hidden WebView renders the same HTML as the PDF, with the measuring script");
+    ok(web && /tdc-page/.test(web.props.injectedJavaScript) && /<main class="page">/.test(web.props.source.html) && /your resume fills \d+% of the page/.test(H.textOf(mm.tree)) && !/measuring/.test(H.textOf(mm.tree)), "a hidden WebView renders the same HTML as the PDF, with the measuring script (the estimate shows until then)");
     web.props.onMessage({ nativeEvent: { data: JSON.stringify({ type: "tdc-page", fill: 0.55, pages: 1 }) } });
     await H.tick(1300); mm.rerender();
     ok(/your resume fills 55% of the page/.test(H.textOf(mm.tree)) && seen[0].fill === 0.55, "'your resume fills 55% of the page'");

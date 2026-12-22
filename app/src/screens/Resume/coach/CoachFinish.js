@@ -6,23 +6,25 @@ import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Button from "../../../ui/Button";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
+import RecruiterCheck from "../v4/RecruiterCheck"; // coach v4: the V4 score before / after and the recruiter check
 
 const PLURAL = { projects: ["project", "projects"], experience: ["role", "roles"], activities: ["activity", "activities"], education: ["education entry", "education entries"], skills: ["skills update", "skills updates"], certifications: ["certificate", "certificates"], awards: ["award", "awards"], languages: ["language", "languages"], summary: ["summary", "summaries"], lines: ["line", "lines"], volunteering: ["volunteering role", "volunteering roles"] };
 export const addedText = (a) => { const w = PLURAL[a.section] || [a.section, a.section]; return `${a.n} ${a.n === 1 ? w[0] : w[1]}`; };
 
-export default function CoachFinish({ finish, onDoNow, onPreview, onDownload, onLater }) {
+export default function CoachFinish({ finish, onDoNow, onPreview, onDownload, onLater, onFixStep }) {
   if (!finish) return null;
   const up = finish.after - finish.before;
   return (
     <ScrollView style={s.wrap} contentContainerStyle={s.body} testID="coach-finish">
       <View style={s.badge}><Ionicons name="sparkles-outline" size={22} color={T.ink} /></View>
       <Text style={s.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>nice work. your resume is saved.</Text>
-      <View style={s.scoreRow} accessibilityLabel={`score ${finish.before} percent before, ${finish.after} percent now`} testID="coach-finish-score">
-        <View style={s.scoreBox}><Text style={s.scoreNum} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`${finish.before}%`}</Text><Text style={s.scoreLbl} maxFontSizeMultiplier={MAX_FONT_SCALE}>before</Text></View>
+      <View style={s.scoreRow} accessibilityLabel={`score ${finish.before} out of 100 before, ${finish.after} out of 100 now`} testID="coach-finish-score">
+        <View style={s.scoreBox}><Text style={s.scoreNum} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`${finish.before}/100`}</Text><Text style={s.scoreLbl} maxFontSizeMultiplier={MAX_FONT_SCALE}>{finish.beforeLabel ? `before · ${finish.beforeLabel}` : "before"}</Text></View>
         <Ionicons name="arrow-forward" size={20} color={T.ink} />
-        <View style={[s.scoreBox, s.scoreNow]}><Text style={s.scoreNum} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`${finish.after}%`}</Text><Text style={s.scoreLbl} maxFontSizeMultiplier={MAX_FONT_SCALE}>{finish.afterLabel || "now"}</Text></View>
+        <View style={[s.scoreBox, s.scoreNow]}><Text style={s.scoreNum} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`${finish.after}/100`}</Text><Text style={s.scoreLbl} maxFontSizeMultiplier={MAX_FONT_SCALE}>{finish.afterLabel || "now"}</Text></View>
       </View>
       {up > 0 ? <Text style={s.up} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`+${up} points in this chat`}</Text> : null}
+      {finish.check ? <RecruiterCheck check={finish.check} onFix={onFixStep || null} /> : null}
       {Array.isArray(finish.added) && finish.added.length ? (
         <View style={s.block} testID="coach-finish-added">
           <Text style={s.blockTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>what you added</Text>

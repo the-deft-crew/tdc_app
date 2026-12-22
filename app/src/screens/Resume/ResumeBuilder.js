@@ -64,6 +64,15 @@ import renderStep4File from './steps/Step4Projects';
 import renderStep5File from './steps/Step5Certificates';
 import renderStep6File from './steps/Step6Summary';
 import renderStep7File from './steps/Step7Skills';
+// coach v4 (flags resumeV2 + resumeCoachV4): Role → Personal → Education → Experience → Projects → Skills → Summary →
+// Review, a guide on every step, the page bar, the live A4 preview and the AI writing help
+import { V4_STEPS, ROLE_STEP, REVIEW_STEP, orderV4, nextV4, prevV4, stepForKey, keyOfStep, resumeStepOf, roleOf } from '../../resume/resumeV4';
+import { v4Of } from '../../resume/scoreV4';
+import RoleStep from './v4/RoleStep';
+import ReviewStep from './v4/ReviewStep';
+import AssistBullets from './v4/AssistBullets';
+import AssistSummary, { SkillChips } from './v4/AssistSummary';
+import { StepGuide, PageFillBar } from './v4/StepGuide';
 export { keyOf, indexOfKey }; // were defined here; tests and other screens import them from the builder
 const { width, height } = Dimensions.get('window');
 
@@ -329,15 +338,38 @@ const ResumeBuilderScreen = () => {
   // P3-3 (resumeV2): the steps in the track's order (fresher: education, projects and activities first, experience
   // last); the new sections are steps 8–11. Flag off: today's 1..7, unchanged.
   const v2 = useFlag(FLAGS.resumeV2) === true;
+  const v4Flag = useFlag('resumeCoachV4') === true;
+  const v4 = v2 && v4Flag;
+  const [livePage, setLivePage] = useState(null); // coach v4: the measured page (the estimate until then)
   // P3d: "fix it" (feedback) opens the builder at a section by name, the fresher steps (8-11) too; older params unchanged
   const startKey = route.params?.stepKey;
-  useEffect(() => { if (v2 && startKey && KEY_TO_ID[startKey]) setActiveStep(KEY_TO_ID[startKey]); }, [v2, startKey]);
-  const order = stepOrder(isNew && !createdIdRef.current ? { settings: { track: newTrack } } : currentResume, v2);
-  const stepDef = (id) => steps.find((s) => s.id === id) || EXTRA_STEPS[id] || steps[0];
+  useEffect(() => {
+    if (v4 && startKey && stepForKey(startKey, currentResume)) setActiveStep(stepForKey(startKey, currentResume));
+    else if (v2 && startKey && KEY_TO_ID[startKey]) setActiveStep(KEY_TO_ID[startKey]);
+  }, [v2, v4, startKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const orderFor = isNew && !createdIdRef.current ? { settings: { track: newTrack } } : currentResume;
+  const order = v4 ? orderV4(orderFor) : stepOrder(orderFor, v2);
+  const stepDef = (id) => steps.find((s) => s.id === id) || EXTRA_STEPS[id] || V4_STEPS[id] || steps[0];
   const firstStep = order[0];
   const lastStep = order[order.length - 1];
   const stepNumber = Math.max(1, order.indexOf(activeStep) + 1);
   const currentStep = stepDef(activeStep);
+  // coach v4: a new resume starts at the role; a saved one where the student left off (settings.lastStep)
+  const v4Started = useRef(false);
+  useEffect(() => {
+    if (!v4 || v4Started.current) return;
+    if (startStep || startKey) { v4Started.current = true; return; }
+    if (!isNew && String(currentResume?._id || '') !== String(resumeId)) return;
+    v4Started.current = true;
+    setActiveStep((isNew ? null : resumeStepOf(currentResume)) || ROLE_STEP);
+  }, [v4, currentResume]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = currentResume?._id;
+    const key = keyOfStep(activeStep);
+    if (!v4 || !v4Started.current || !id || String(id).startsWith('guest_') || !key || currentResume?.settings?.lastStep === key) return undefined;
+    const t = setTimeout(() => { Promise.resolve(updateResumeInContext(id, (latest) => ({ settings: { ...((latest && latest.settings) || {}), lastStep: key } }))).catch(() => {}); }, 800);
+    return () => clearTimeout(t);
+  }, [v4, activeStep, currentResume?._id]); // eslint-disable-line react-hooks/exhaustive-deps
   // the new steps save through the builder (a new resume is created first)
   const stepIo = { ensureResume: () => ensureResume(), updateResume: (...a) => updateResume(...a) };
   // P3b: the coach (under resumeV2), speak mode (resumeSpeak) inside it
@@ -345,6 +377,7 @@ const ResumeBuilderScreen = () => {
   const speakFlag = useFlag('resumeSpeak') === true;
   const finishFlag = useFlag('resumeFinish') === true; // P3d: the finish moment, once per resume
   const coachOn = v2 && coachFlag;
+  const assistOn = v4 && coachFlag; // the server's assist routes need resumeV2 + resumeCoach + resumeCoachV4
   const speakOn = coachOn && speakFlag;
   const programme = programmeOf(currentResume);
   const [ready, setReady] = useState({ open: false, items: [], loading: false });
@@ -716,7 +749,7 @@ const ResumeBuilderScreen = () => {
   });
 
   const handleStepChange = (newStep) => goToStep(newStep);
-  const handlePrevStep = () => goToStep((prev) => prevStep(order, prev));
+  const handlePrevStep = () => goToStep((prev) => (v4 ? prevV4 : prevStep)(order, prev));
   // back: the leave check below saves or asks
   const handleGoBack = () => navigation.goBack();
 
@@ -739,7 +772,8 @@ const ResumeBuilderScreen = () => {
 
   // the add-item buttons of each step (defined with their forms), so "continue" can add what is typed
   const addHandlers = useRef({});
-  const optionalStep = (s) => s !== lastStep && ((s >= 2 && s <= 6) || (v2 && s >= 8));
+  // coach v4: every step can be skipped (Review is the end)
+  const optionalStep = (s) => (v4 ? s !== REVIEW_STEP : s !== lastStep && ((s >= 2 && s <= 6) || (v2 && s >= 8)));
 
   // owner (29 Nov): moving between steps is never blocked; what is still missing is on the template step's "missing" tab
 
@@ -747,11 +781,11 @@ const ResumeBuilderScreen = () => {
   const handleNextStep = () => {
     // The newer sections check their own draft before adding it.
     const add = (unsavedItems[activeStep] || activeStep >= 8) && addHandlers.current[activeStep];
-    goToStep((prev) => nextStep(order, prev), add ? () => add({ quiet: true }) : undefined);
+    goToStep((prev) => (v4 ? nextV4 : nextStep)(order, prev), add ? () => add({ quiet: true }) : undefined);
   };
   // skip for now: optional sections never block; what is typed stays on the phone for later (a required minimum of a
   // gated resume can't be skipped: the same block as continue)
-  const handleSkipStep = () => goToStep((prev) => nextStep(order, prev));
+  const handleSkipStep = () => goToStep((prev) => (v4 ? nextV4 : nextStep)(order, prev));
 
   // Finish: only now are missing required fields shown (name, email or phone, one of education/experience/projects)
   const finishProblems = () => requiredForFinish(buildLiveResume());
@@ -914,6 +948,16 @@ const ResumeBuilderScreen = () => {
   }
 
   const stepBusy = moveStep.running || finish.running;
+  const v4Report = v4 ? v4Of(buildLiveResume(), livePage) : null;
+  const realResume = currentResume?._id && !String(currentResume._id).startsWith('guest_');
+  const renderV4Status = () => (
+    <View style={{ marginBottom: 4 }} testID="v4-status">
+      {activeStep !== REVIEW_STEP && <StepGuide stepKey={keyOfStep(activeStep)} />}
+      {activeStep !== REVIEW_STEP && <PageFillBar page={v4Report.page} />}
+      {!!savedAt && <Text style={{ fontFamily: F.bodyMedium, fontSize: 12.5, color: T.success, marginTop: -6, marginBottom: 8 }} accessibilityLiveRegion="polite">saved ✓</Text>}
+      {realResume ? <PageFillMeter resume={currentResume} measureOnly onPage={setLivePage} /> : null}
+    </View>
+  );
   const footerEl = (
     <View style={styles.builderFooter}>
       {optionalStep(activeStep) && (
@@ -983,7 +1027,7 @@ const ResumeBuilderScreen = () => {
 
       {v2 && (
         <View style={styles.builderProgress} accessible accessibilityLabel={`step ${stepNumber} of ${order.length}: ${currentStep.title}`}>
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.progressLabel}>step {stepNumber} of {order.length}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.progressLabel}>{v4 && order.indexOf(activeStep) < 0 ? 'extra section' : `step ${stepNumber} of ${order.length}`}</Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${Math.round((stepNumber / order.length) * 100)}%` }]} />
           </View>
@@ -1038,7 +1082,7 @@ const ResumeBuilderScreen = () => {
               </View>
             )}
           </View>
-          {v2 && currentResume?._id && !String(currentResume._id).startsWith('guest_') ? (
+          {v4 ? renderV4Status() : v2 && currentResume?._id && !String(currentResume._id).startsWith('guest_') ? (
             <View style={{ marginBottom: 8 }} testID="v2-status">
               <PageFillMeter resume={currentResume} compact />
               {!!savedAt && <Text style={{ fontFamily: F.bodyMedium, fontSize: 12.5, color: T.success, marginTop: 4 }} accessibilityLiveRegion="polite">saved ✓</Text>}
@@ -1052,8 +1096,8 @@ const ResumeBuilderScreen = () => {
               </View>
             );
           })()}
-          <ResumeStrength resume={buildLiveResume()} compact style={{ marginBottom: 12 }} onGoTo={(s, _key, stepKey) => goToStep(stepIdFor(s, stepKey, v2))} />
-          {coachOn && <StepTip step={activeStep} programme={programme} />}
+          {!(v4 && activeStep === REVIEW_STEP) && <ResumeStrength resume={buildLiveResume()} page={v4 ? livePage : undefined} compact style={{ marginBottom: 12 }} onGoTo={(s, _key, stepKey) => goToStep(v4 ? (stepForKey(stepKey, currentResume) || s || activeStep) : stepIdFor(s, stepKey, v2))} />}
+          {coachOn && !v4 && <StepTip step={activeStep} programme={programme} />}
           {coachOn && <CoachBar resume={currentResume ? buildLiveResume() : null} io={stepIo} chatLoading={openChat.running} onChat={() => openChat.run(async () => {
             if (guestMode) return requireAccount();
             const draft = await ensureResume();
@@ -1081,10 +1125,28 @@ const ResumeBuilderScreen = () => {
           {activeStep === 5 && renderStep5()}
           {activeStep === 6 && renderStep6()}
           {activeStep === 7 && renderStep7()}
+          {/* coach v4: the role first, Review last, and the AI writing help on the writing steps */}
+          {v4 && activeStep === ROLE_STEP && <RoleStep resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[ROLE_STEP] = fn; }} />}
+          {v4 && activeStep === REVIEW_STEP && (
+            <ReviewStep
+              resume={buildLiveResume()}
+              page={livePage}
+              previewTemplate={currentResume?.template}
+              busy={finish.running}
+              onGoTo={(k) => { const id = stepForKey(k, currentResume); if (id) goToStep(id); }}
+              onExtra={(id) => goToStep(id)}
+              onDownload={() => finish.run(async () => { const r = currentResume?._id ? currentResume : await ensureResume(); if (r?._id) navigation.navigate('ResumeView', { resumeId: r._id, autoDownload: true }); })}
+              onFinish={handleFinish}
+            />
+          )}
+          {assistOn && activeStep === 3 && <AssistBullets section="experience" title={[workPosition, workCompany].filter((x) => String(x || '').trim()).join(' at ')} role={roleOf(currentResume)} onUse={(line) => setWorkDesc((d) => [d, `- ${line}`].filter((x) => String(x || '').trim()).join('\n'))} />}
+          {assistOn && activeStep === 4 && <AssistBullets section="projects" title={projName} role={roleOf(currentResume)} onUse={(line) => setProjDesc((d) => [d, `- ${line}`].filter((x) => String(x || '').trim()).join('\n'))} />}
+          {assistOn && activeStep === 6 && <AssistSummary resumeId={currentResume?._id} ensureResume={ensureResume} role={roleOf(currentResume)} onUse={(t) => { setTargetSummary(t); ensureResume().then((r) => r?._id && updateResume(r._id, { professionalSummary: { summary: t } })).then(() => { lastSummaryRef.current = t; }).catch(() => {}); }} />}
+          {assistOn && activeStep === 7 && <SkillChips resumeId={currentResume?._id} role={roleOf(currentResume)} have={currentResume?.skills || []} onAdd={(name) => ensureResume().then((r) => r?._id && updateResume(r._id, (latest) => ({ skills: [...((latest && latest.skills) || []), { name, level: 'Intermediate' }] }))).catch(() => {})} />}
           {/* P3-3 (resumeV2): coursework under education; the new sections */}
           {v2 && activeStep === 2 && <CourseworkSection resume={currentResume} io={stepIo} />}
-          {activeStep === 8 && <ActivitiesStep kind="activities" resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[8] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} />}
-          {activeStep === 9 && <ActivitiesStep kind="volunteering" resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[9] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} />}
+          {activeStep === 8 && <ActivitiesStep kind="activities" resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[8] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
+          {activeStep === 9 && <ActivitiesStep kind="volunteering" resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[9] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
           {/* P3b coach, per step */}
           {coachOn && activeStep === 1 && (
             <View>

@@ -12,6 +12,8 @@ import { renderResumeHTML, templateOf } from '../services/templateService';
 import { resumeHtmlWithFonts } from '../services/templates/print';
 import { pageBox, measureScript, layoutKey } from '../utils/resumeRender';
 import { FILL_TARGET, FILL_MAX } from '../utils/resumeRules';
+// coach v4: until the hidden render has measured the page, the line estimate (never "measuring…", never 0)
+import { pageEstimateV4 } from '../utils/resumeScoreV4';
 import { color as T, font as F, MAX_FONT_SCALE as M } from '../theme/tokens';
 
 export function fillLine(p) {
@@ -21,7 +23,7 @@ export function fillLine(p) {
   return `your resume fills ${Math.round(p.fill * 100)}% of the page`;
 }
 
-export default function PageFillMeter({ resume, templateId, styles: st, onPage, save = true, compact = false, renderRing, style }) {
+export default function PageFillMeter({ resume, templateId, styles: st, onPage, save = true, compact = false, renderRing, style, measureOnly = false }) {
   const { saveMeasurement } = useContext(ResumeContext) || {};
   const tpl = templateId || resume?.template;
   const custom = st || resume?.customStyles || {};
@@ -57,30 +59,40 @@ export default function PageFillMeter({ resume, templateId, styles: st, onPage, 
     }
   };
 
-  const over = page && (page.pages > 1 || page.fill >= FILL_MAX);
-  const low = page && !over && page.fill < FILL_TARGET;
-  const tint = !page ? T.textMuted : over || low ? '#8A5A00' : T.success;
+  const est = useMemo(() => { try { return resume ? pageEstimateV4(resume) : null; } catch { return null; } }, [resume]);
+  const shown = page || (est ? { fill: est.fill, pages: est.pages, estimated: true } : null);
+  const over = shown && (shown.pages > 1 || shown.fill >= FILL_MAX);
+  const low = shown && !over && shown.fill < FILL_TARGET;
+  const tint = !shown ? T.textMuted : over || low ? '#8A5A00' : T.success;
+  // coach v4: the builder shows its own page bar; this only measures (onPage)
+  if (measureOnly) {
+    return html && script ? (
+      <View style={s.hidden} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="page-measure">
+        <WebView key={key} originWhitelist={['*']} source={{ html }} injectedJavaScript={script} onMessage={onMessage} javaScriptEnabled scrollEnabled={false} style={s.web} />
+      </View>
+    ) : null;
+  }
   return (
-    <View style={[s.box, compact && s.compact, style]} testID="page-fill-meter" accessible accessibilityLabel={fillLine(page)} accessibilityLiveRegion="polite">
+    <View style={[s.box, compact && s.compact, style]} testID="page-fill-meter" accessible accessibilityLabel={fillLine(shown)} accessibilityLiveRegion="polite">
       {renderRing ? (
         <View style={s.row}>
-          {renderRing(page ? page.fill * 100 : null, tint)}
+          {renderRing(shown ? shown.fill * 100 : null, tint)}
           <View style={s.metricText}>
             <Text style={s.metricLabel} maxFontSizeMultiplier={M}>Page fill</Text>
-            <Text style={s.metricHint} maxFontSizeMultiplier={M}>{page ? (page.pages > 1 ? `${page.pages} pages` : "Of one page") : "Measuring..."}</Text>
+            <Text style={s.metricHint} maxFontSizeMultiplier={M}>{shown ? (shown.pages > 1 ? `${shown.pages} pages` : "Of one page") : "Of one page"}</Text>
           </View>
         </View>
       ) : (
         <>
           <View style={s.row}>
-            <Text style={[s.line, { color: tint }]} maxFontSizeMultiplier={M}>{fillLine(page)}</Text>
-            {page && !over ? <Text style={[s.pct, { color: tint }]} maxFontSizeMultiplier={M}>{Math.round(page.fill * 100)}%</Text> : null}
+            <Text style={[s.line, { color: tint }]} maxFontSizeMultiplier={M}>{fillLine(shown)}</Text>
+            {shown && !over ? <Text style={[s.pct, { color: tint }]} maxFontSizeMultiplier={M}>{Math.round(shown.fill * 100)}%</Text> : null}
           </View>
           <View style={s.bar}>
-            <View style={[s.fill, { width: `${Math.min(100, Math.round((page?.fill || 0) * 100))}%`, backgroundColor: tint }]} />
+            <View style={[s.fill, { width: `${Math.min(100, Math.round((shown?.fill || 0) * 100))}%`, backgroundColor: tint }]} />
             <View style={[s.target, { left: `${FILL_TARGET * 100}%` }]} />
           </View>
-          {!compact && page && low ? <Text style={s.hint} maxFontSizeMultiplier={M}>fill at least {Math.round(FILL_TARGET * 100)}% of one page: the checklist says what to add.</Text> : null}
+          {!compact && shown && low ? <Text style={s.hint} maxFontSizeMultiplier={M}>fill at least {Math.round(FILL_TARGET * 100)}% of one page: the checklist says what to add.</Text> : null}
           {!compact && over ? <Text style={s.hint} maxFontSizeMultiplier={M}>{'internship and graduate screeners expect one page: use "fit on one page".'}</Text> : null}
         </>
       )}

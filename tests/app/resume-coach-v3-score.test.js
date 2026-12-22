@@ -91,15 +91,15 @@ function setup({ params, resumes, flags, answer }) {
   console.log("── the chat calls say they are the new app; /quality too");
   await t.S.chatStart("r1", {}); await t.S.chatSay("r1", "hi"); await t.S.chatKeep("r1", { items: [] }); await t.S.chatNext("r1"); await t.S.fetchQuality("r1");
   const urls = t.api.calls.map((c) => `${c.method} ${c.url}`);
-  ok(t.api.calls.length === 5 && t.api.calls.every((c) => c.headers["X-Resume-Client"] === "coach-v3"), "chatStart, chatSay, chatKeep, chatNext and fetchQuality send X-Resume-Client: coach-v3", urls.join(" | "));
+  ok(t.api.calls.length === 5 && t.api.calls.every((c) => c.headers["X-Resume-Client"] === "coach-v3, coach-v4"), "chatStart, chatSay, chatKeep, chatNext and fetchQuality send X-Resume-Client: coach-v3", urls.join(" | "));
   ok(urls[4] === "get /resume/ai/quality/r1", "fetchQuality: GET /resume/ai/quality/:id", urls[4]);
 
   console.log("── the gap check, flag off: V2 exactly as before");
   t = setup({ params: { resumeId: "r1", next: "finish" }, resumes: [EMPTY_ROLE], flags: { resumeV2: true, resumeCoachV3: false } });
   let m = t.mount(t.React.createElement(t.Screen.default));
   await H.tick(1700); m.rerender();
-  const ring = () => H.find(m.tree, (n) => /percent$/.test(n.props?.accessibilityLabel || "") && /^resume (strength|quality) /.test(n.props.accessibilityLabel));
-  ok(ring() && /^resume strength \d+ percent$/.test(ring().props.accessibilityLabel), "the ring says 'resume strength' with the V2 score", ring() && ring().props.accessibilityLabel);
+  const ring = () => H.find(m.tree, (n) => /^resume score \d+ out of 100/.test(n.props?.accessibilityLabel || ""));
+  ok(ring() && new RegExp("^resume score \\d+ out of 100, (needs work|getting there|strong|ready to send)$").test(ring().props.accessibilityLabel), "coach v4: the ring says 'resume score' with the V4 score (no V2 %)", ring() && ring().props.accessibilityLabel);
   ok(!H.find(m.tree, (n) => /^missing-remove-/.test(n.props?.testID || "")), "no 'remove this empty entry' (V2 has no such item)");
   ok(t.api.calls.length === 0, "flag off: /quality is never asked");
 
@@ -107,7 +107,7 @@ function setup({ params, resumes, flags, answer }) {
   t = setup({ params: { resumeId: "r1", next: "finish" }, resumes: [EMPTY_ROLE], flags: { resumeV2: true, resumeCoachV3: true }, answer: { "/resume/ai/quality/": { spelling: [] } } });
   m = t.mount(t.React.createElement(t.Screen.default));
   await H.tick(5); m.rerender();
-  ok(ring() && /^resume quality \d+ percent$/.test(ring().props.accessibilityLabel) && Number(ring().props.accessibilityLabel.match(/\d+/)[0]) <= 60, "the ring says 'resume quality' with the V3 score (capped by the empty entry)", ring() && ring().props.accessibilityLabel);
+  ok(ring() && Number(ring().props.accessibilityLabel.match(/\d+/)[0]) <= 84, "coach v4: the same V4 score with the V3 flag on (capped at 84 by the empty entry)", ring() && ring().props.accessibilityLabel);
   const rm = H.find(m.tree, (n) => n.props?.testID === "missing-remove-w9");
   ok(rm && rm.type === "Button" && rm.props.title === "remove this empty entry", "the empty role's card: 'remove this empty entry'");
   rm.props.onPress(); await H.tick(10); m.rerender();
@@ -115,7 +115,7 @@ function setup({ params, resumes, flags, answer }) {
   ok(!H.find(m.tree, (n) => n.props?.testID === "missing-remove-w9"), "…and the item is gone from the list");
   await H.tick(1700); m.rerender();
   const q = t.api.calls.filter((c) => c.url === "/resume/ai/quality/r1");
-  ok(q.length >= 1 && q.every((c) => c.headers["X-Resume-Client"] === "coach-v3"), "after a short pause it asks /quality for the cached AI spelling (with the header)", String(q.length));
+  ok(q.length >= 1 && q.every((c) => c.headers["X-Resume-Client"] === "coach-v3, coach-v4"), "after a short pause it asks /quality for the cached AI spelling (with the header)", String(q.length));
 
   console.log("── the cached AI spelling counts in the score; a fixed word drops out at once");
   t = setup({ params: { resumeId: "r1", next: "finish" }, resumes: [READY], flags: { resumeV2: true, resumeCoachV3: true }, answer: { "/resume/ai/quality/": { spelling: [{ word: "Society", suggestion: "society" }, { word: "notthere", suggestion: "x" }] } } });
@@ -124,7 +124,7 @@ function setup({ params, resumes, flags, answer }) {
   const before = Number(ring().props.accessibilityLabel.match(/\d+/)[0]);
   await H.tick(1700); m.rerender();
   const after = Number(ring().props.accessibilityLabel.match(/\d+/)[0]);
-  ok(before > 60 && after === 60, "before /quality answers: the offline list; after: the AI word caps the score at 60, as on the server", `${before} → ${after}`);
+  ok(before === after && before > 0, "coach v4: the score shown is V4 (no AI in it): the AI spelling answer does not move it", `${before} → ${after}`);
   ok(JSON.stringify(t.S.spellingFor(READY).map((w) => w.word)) === '["Society"]', "only the words still in the text count ('notthere' is dropped)");
   const fixed = JSON.parse(JSON.stringify(READY).replace(/society/gi, "club"));
   ok(t.S.spellingFor(fixed).length === 0, "the student fixes the word: it drops out without waiting for /quality");
@@ -143,12 +143,12 @@ function setup({ params, resumes, flags, answer }) {
   const card = Mi.missingView(e3, { track: "fresher" }).required.flatMap((s) => s.cards).find((c) => c.remove);
   ok(card && card.remove.entryId === "w9", "missingView: the empty entry's card carries remove { field, entryId }");
   const src = (f) => fs.readFileSync(path.join(H.SRC, f), "utf8");
-  ok(/useScoreOpts\(resume\)/.test(src("components/ResumeStrength.js")) && /Resume quality/.test(src("components/ResumeStrength.js")), "the builder ring (ResumeStrength) uses the V3 score and says 'Resume quality'");
+  ok(/v4Of\(resume, page\)/.test(src("components/ResumeStrength.js")) && /Resume score/.test(src("components/ResumeStrength.js")) && !/Resume quality/.test(src("components/ResumeStrength.js")), "coach v4: the builder ring (ResumeStrength) uses the V4 score and says 'Resume score'");
   for (const f of ["screens/Career/JobApplicationForm.js", "screens/Resume/ResumeDashboard.js", "screens/Resume/ViewResume.js"]) {
     ok(/useFlag\(["']resumeCoachV3["']\)/.test(src(f)) && /blockFor\([^)]*\{ v3: coachV3 \}\)/.test(src(f)), `${f}: the gate passes { v3 }`);
   }
   ok(/strengthOf\(resume, undefined, \{ v3: coachV3 \}\)/.test(src("screens/Resume/ResumeFinish.js")), "ResumeFinish: the finish check uses the same minimums");
   ok(/strengthOf\(resume, page, scoreOpts\)/.test(src("screens/Resume/studio/TemplateStudio.js")) && /onRemove=\{scoreOpts\.v3/.test(src("screens/Resume/studio/TemplateStudio.js")), "TemplateStudio's missing tab: the V3 score and the one-tap remove");
-  ok(/strengthOf\(resume, undefined, scoreOpts\)/.test(src("screens/Resume/ResumeCoachChat.js")), "the chat progress: the same V3 score");
+  ok(/const local = resume \? v4Of\(resume\) : null;/.test(src("screens/Resume/ResumeCoachChat.js")), "coach v4: the chat progress: the same V4 score");
   done();
 })().catch((e) => { console.error("CRASH", e); process.exit(1); });

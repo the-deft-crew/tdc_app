@@ -25,7 +25,8 @@ const EMPTY = { organisation: "", role: "", startDate: "", endDate: "", current:
 
 // coach (P3b, flags resumeV2 + resumeCoach): { programme, speak, onTap, onTyped } → memory joggers on top, "answer,
 // don't write" for the entry being added (its lines fill the fields below), live checks under each line
-export default function ActivitiesStep({ kind = "activities", resume, io, registerAdd, coach = null }) {
+// coach v4: assist({ onUse, title }) renders "Improve with AI" under the lines (flag resumeCoachV4)
+export default function ActivitiesStep({ kind = "activities", resume, io, registerAdd, coach = null, assist = null }) {
   const c = COPY[kind] || COPY.activities;
   const items = Array.isArray(resume?.[kind]) ? resume[kind] : [];
   const [form, setForm] = useState(EMPTY);
@@ -92,6 +93,7 @@ export default function ActivitiesStep({ kind = "activities", resume, io, regist
         <MonthYearField label="End date (optional)" value={form.endDate} onChange={(v) => set({ endDate: v })} present={form.current} onPresentChange={(v) => set({ current: v })} />
         <Text style={s.q} maxFontSizeMultiplier={MAX_FONT_SCALE}>What did you contribute?</Text>
         <Text style={s.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>Add up to three short lines about what you did or achieved.</Text>
+        {assist ? assist({ onUse: (t) => fillLines([t]), title: [form.role, form.organisation].filter((x) => String(x || "").trim()).join(" at ") }) : null}
         {coach && typed && <StoryPrompt section={kind} role={form.role} organisation={form.organisation} current={form.current} speak={coach.speak} onTap={coach.onTap} onTyped={coach.onTyped} onKeep={fillLines} />}
         {form.lines.map((l, i) => (
           <View key={i}>

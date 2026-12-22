@@ -11,6 +11,8 @@ import { indexOfKey, keyOf, styles } from './builderShared';
 import resumeApi from '../../../api/resumeApi';
 
 export default function renderStep3(ctx) {
+  // coach v4: hideOldAi (resumeCoachV4 on) hides the old "ai enhance": "Improve with AI" replaces it
+  const { hideOldAi = false } = ctx;
   const { addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate } = ctx;
     const items = currentResume?.workExperience || [];
 
@@ -153,10 +155,12 @@ export default function renderStep3(ctx) {
 
         <View style={styles.labelWithAction}>
           <Text style={styles.inputLabel}>responsibilities & achievements</Text>
-          <TouchableOpacity style={styles.aiEnhanceMiniBtn} onPress={handleAIEnhanceWork} disabled={aiWork.running} accessibilityRole="button" accessibilityLabel="ai enhance experience" accessibilityState={{ busy: aiWork.running }}>
-            {aiWork.running ? <LoadingRing color={T.ink} size="small" /> : <Ionicons name="sparkles" size={14} color={T.ink} />}
-            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.aiEnhanceMiniBtnText}>ai enhance</Text>
-          </TouchableOpacity>
+          {!hideOldAi && (
+            <TouchableOpacity style={styles.aiEnhanceMiniBtn} onPress={handleAIEnhanceWork} disabled={aiWork.running} accessibilityRole="button" accessibilityLabel="ai enhance experience" accessibilityState={{ busy: aiWork.running }}>
+              {aiWork.running ? <LoadingRing color={T.ink} size="small" /> : <Ionicons name="sparkles" size={14} color={T.ink} />}
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.aiEnhanceMiniBtnText}>ai enhance</Text>
+            </TouchableOpacity>
+          )}
         </View>
         <TextInput
           style={[styles.textInput, styles.summaryTextarea]}

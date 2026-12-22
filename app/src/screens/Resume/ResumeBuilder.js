@@ -867,12 +867,12 @@ const ResumeBuilderScreen = () => {
   // ============================================================
   // STEP 3: WORK EXPERIENCE
   // ============================================================
-  const renderStep3 = () => renderStep3File({ addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate });
+  const renderStep3 = () => renderStep3File({ hideOldAi: v4, addHandlers, aiWork, confirmRemove, currentResume, editingWorkIndex, formatDateForInput, removeItem, requireAccount, saveItem, saveListItem, setEditingWorkIndex, setWorkCompany, setWorkCurrent, setWorkDesc, setWorkEndDate, setWorkLocation, setWorkPosition, setWorkStartDate, workCompany, workCurrent, workDesc, workEndDate, workLocation, workPosition, workStartDate });
 
   // ============================================================
   // STEP 4: PROJECTS
   // ============================================================
-  const renderStep4 = () => renderStep4File({ addHandlers, aiProj, confirmRemove, currentResume, editingProjIndex, projDesc, projGithub, projLive, projName, projTech, removeItem, requireAccount, saveItem, saveListItem, setEditingProjIndex, setProjDesc, setProjGithub, setProjLive, setProjName, setProjTech });
+  const renderStep4 = () => renderStep4File({ hideOldAi: v4, addHandlers, aiProj, confirmRemove, currentResume, editingProjIndex, projDesc, projGithub, projLive, projName, projTech, removeItem, requireAccount, saveItem, saveListItem, setEditingProjIndex, setProjDesc, setProjGithub, setProjLive, setProjName, setProjTech });
 
   // ============================================================
   // STEP 5: CERTIFICATIONS (NEW POSITION)

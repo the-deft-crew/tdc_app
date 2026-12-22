@@ -214,6 +214,8 @@ global.__DEV__ = false;
   server.list[0].settings = { track: "fresher", lastStep: "projects" };
   b = await open({ resumeId: "r1" });
   ok(heading(b) === "Projects" && H.find(b.tree, (n) => n.props?.testID === "assist-bullets-projects"), "projects: 'Improve with AI'", heading(b));
+  ok(!H.find(b.tree, (n) => /^ai enhance/.test(n.props?.accessibilityLabel || "") || (n.type === "Text" && H.textOf(n) === "ai enhance")), "the old 'ai enhance' is hidden in the new flow");
+  ok(/\{!hideOldAi && \(/.test(H.read("app/src/screens/Resume/steps/Step3Experience.js")) && /hideOldAi: v4, addHandlers, aiWork/.test(H.read("app/src/screens/Resume/ResumeBuilder.js")), "…experience too; with resumeCoachV4 off it stays");
   b.unmount();
   b = await open({ resumeId: "r1", stepKey: "summary" });
   ok(heading(b) === "Summary & goal" && H.find(b.tree, (n) => n.props?.testID === "assist-summary"), "a fix link (stepKey) still opens its step; the summary has 'Write it with AI'", heading(b));

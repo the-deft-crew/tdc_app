@@ -16,9 +16,12 @@ const data = (r) => r?.data?.data ?? null;
 export const coachCall = async (action, facts) => data(await client().post("/resume/ai/coach", { action, facts }, { timeout: 45000 }));
 export const checkField = async (field, text, current) => data(await client().post("/resume/ai/check", { field, text, current: !!current }, { timeout: 20000 }))?.issues || [];
 export const autofixPreview = async (resumeId) => data(await client().post("/resume/ai/autofix", { resumeId }, { timeout: 20000 }));
-export async function transcribe(uri, seconds) {
+// fix/coach-input: lang (en / ur / sd) tells the server which language and script to write; it has its own daily cap
+// (VOICE_DAILY_LIMIT, apart from the AI writing limit)
+export async function transcribe(uri, seconds, lang) {
   const form = new FormData();
   form.append("seconds", String(Math.round(seconds || 0)));
+  if (lang) form.append("lang", lang);
   form.append("audio", { uri, name: "answer.m4a", type: "audio/m4a" });
   return data(await client().post("/resume/ai/transcribe", form, { headers: { "Content-Type": "multipart/form-data" }, timeout: 45000 }))?.text || "";
 }

@@ -46,10 +46,12 @@ window.__start = (id) => {
   window.__scene = {
     params: sc.params,
     resumes: sc.resumes,
+    micDenied: !!sc.micDenied,
     page: window.__measured,
     api: async (method, url) => {
       // coach v4: the AI writing help answers from the scene (mock options, no AI)
       // coach fix: the builder's "move to another section" answers with the scene's moved resume
+      if (/\/resume\/ai\/transcribe$/.test(url)) return { data: { data: { text: sc.transcribe || "", lang: "ur" } } }; // fix/coach-input
       if (/\/resume\/ai\/move\//.test(url) && sc.moved) return { data: { data: { resume: sc.moved, moved: {}, v4: null } } };
       if (/\/resume\/ai\/assist\//.test(url) && sc.assist) return { data: { data: sc.assist[url.split("/").pop()] || null } };
       if (/\/resume\/ai\/chat\//.test(url) && sc.chat) return { data: { data: { messages: [], all: sc.chat.all, suggestions: sc.chat.suggestions, state: {}, done: false, gaps: resumeStrengthV2(sc.resumes[0], null).gaps.filter((g) => g.section !== "page"), ...(sc.chat.extra || {}), ...(sc.chat.extra && sc.chat.extra.polishTips ? { tips: polishTips(sc.resumes[0]) } : {}) } } }; // feat/coach-v3-ux: progress, tips, chips, finish

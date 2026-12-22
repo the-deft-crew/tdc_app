@@ -65,6 +65,7 @@ export const useGuestGate = () => ({ requireAccount: () => true, isGuest: false 
 export const api = { get: async (url, cfg) => window.__scene.api("get", url, undefined, cfg), post: async (url, body, cfg) => window.__scene.api("post", url, body, cfg), put: async () => ({ data: {} }) };
 export const AsyncStorage = { getItem: async () => null, setItem: async () => {}, removeItem: async () => {}, multiGet: async () => [], multiSet: async () => {} };
 export const getDocumentAsync = async () => ({ canceled: true });
-export const Audio = { requestPermissionsAsync: async () => ({ granted: true }), setAudioModeAsync: async () => {}, Recording: { createAsync: async () => ({ recording: { stopAndUnloadAsync: async () => {}, getURI: () => "" } }) }, RecordingOptionsPresets: { HIGH_QUALITY: {} } };
+// fix/coach-input: the mic can be refused per scene; the level meter moves (a made-up voice level)
+export const Audio = { requestPermissionsAsync: async () => ({ granted: !(window.__scene && window.__scene.micDenied) }), setAudioModeAsync: async () => {}, Recording: { createAsync: async (opts, onStatus) => { let k = 0; const t = onStatus ? setInterval(() => { k++; onStatus({ metering: -22 + 16 * Math.abs(Math.sin(k / 2)) }); }, 150) : null; return { recording: { stopAndUnloadAsync: async () => { if (t) clearInterval(t); }, getURI: () => "" } }; } }, RecordingOptionsPresets: { HIGH_QUALITY: {} } };
 export const noop = () => {};
 export default {};

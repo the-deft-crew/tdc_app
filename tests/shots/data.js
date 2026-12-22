@@ -239,6 +239,9 @@ const BROWSER = {
   "coach-mid": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_MID, extra: UX(38, "getting started", ["role", "education"], 4, { chips: ["skip"] }) } },
   "coach-tips": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_MID, extra: { ...UX(38, "getting started", ["role", "education"], 4, { chips: ["skip"] }), messages: [C_MID[C_MID.length - 1]] } } },
   "coach-bullet": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_BULLET, suggestions: { kind: "bullets", field: "projects", entryId: "p1", items: ["Built the menu and order pages of a cafe website in HTML and CSS, tried by 40 classmates"], cards: [{ before: "i made the menu and order page, 40 class fellows tried it", after: "Built the menu and order pages of a cafe website in HTML and CSS, tried by 40 classmates" }] }, extra: { ...UX(38, "getting started", ["role", "education"], 5), messages: [C_BULLET[C_BULLET.length - 1]] } } },
+  // fix/coach-input: the answer bar (made-up data; the "transcribed" Urdu is the scene's own text, no audio)
+  "input-mid": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_MID, extra: UX(38, "getting started", ["role", "education"], 4, { chips: ["skip"] }) }, transcribe: "میں نے اپنی یونیورسٹی کے داخلہ دفتر کے لیے ایک ویب سائٹ بنائی جس پر طلبہ آن لائن فارم بھر سکتے ہیں۔" },
+  "input-denied": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_MID, extra: UX(38, "getting started", ["role", "education"], 4, { chips: ["skip"] }) }, micDenied: true },
   "coach-finish": { screen: "ResumeCoachChat", params: { resumeId: "cx1" }, resumes: [COACH], chat: { all: C_BULLET, extra: { ...UX(66, "good", ["role", "education", "projects", "summary"], 8), done: true, messages: [{ from: "tdc", text: "done!" }], finish: { before: 19, after: 66, beforeLabel: "getting started", afterLabel: "good", added: [{ section: "education", n: 1 }, { section: "projects", n: 2 }, { section: "summary", n: 1 }], next: [TIPS[2], TIPS[3]] } } } },
 };
 const SCENES = [
@@ -290,5 +293,11 @@ const SCENES = [
   { id: "coach-tips", file: "coach-3-tip-sheet", title: "coach v3: see all tips (bottom sheet)", steps: [{ click: "see all 4 tips", wait: 600 }] },
   { id: "coach-bullet", file: "coach-4-bullet-preview", title: "coach v3: bullet preview (keep / edit / try again)", scroll: 4000 },
   { id: "coach-finish", file: "coach-5-finish", title: "coach v3: finish screen (before → after, added, still worth doing)" },
+  { id: "input-mid", file: "input-1-idle", title: "coach input: idle (one rounded bar, mic + language chip inside, grey send)", scroll: 4000 },
+  { id: "input-mid", file: "input-2-typing-multiline", title: "coach input: typing, 4 lines (the bar grows, yellow send)", scroll: 4000, steps: [{ type: ["your answer", "I built a website for my university's admission office.\nStudents fill the form online instead of standing in line.\nI made the pages in HTML and CSS and the form in JavaScript.\nAbout 300 students used it in the first week."], wait: 500 }] },
+  { id: "input-mid", file: "input-3-recording", title: "coach input: recording (red dot, timer, level, tap to stop)", scroll: 4000, steps: [{ click: "answer by talking", wait: 3300 }] },
+  { id: "input-mid", file: "input-4-language-chip", title: "coach input: the voice language chip (English / اردو / سنڌي)", scroll: 4000, steps: [{ click: "voice language", wait: 400 }] },
+  { id: "input-mid", file: "input-5-urdu-result-rtl", title: "coach input: Urdu chosen, the words in the box, right-aligned (not sent)", scroll: 4000, steps: [{ click: "voice language", wait: 300 }, { click: "speak in Urdu", wait: 300 }, { click: "answer by talking", wait: 1500 }, { click: "stop recording", wait: 900 }] },
+  { id: "input-denied", file: "input-6-mic-not-allowed", title: "coach input: mic not allowed (one line + open settings)", scroll: 4000, steps: [{ click: "answer by talking", wait: 500 }] },
 ];
 module.exports = { M18, SCENES, BROWSER, THIN, STRONG, UPLOADED, PROFILE, FRESH, CHAT };

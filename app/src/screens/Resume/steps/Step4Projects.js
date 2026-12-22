@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
 import resumeApi from '../../../api/resumeApi';
+import { techOf, linesOfEntry } from '../../../utils/entryMatch'; // coach polish: no tech that is the project itself ("Raftar")
 
 export default function renderStep4(ctx) {
   // coach v4: hideOldAi (resumeCoachV4 on) hides the old "ai enhance": "Improve with AI" replaces it
@@ -61,7 +62,12 @@ export default function renderStep4(ctx) {
           <View key={item?._id || `i${index}`} style={styles.itemRowBadge}>
             <View style={{ flex: 1 }}>
               <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.itemBadgeTitle}>{item.name}</Text>
-              <Text style={styles.itemBadgeSub}>{Array.isArray(item.technologies) ? item.technologies.join(', ') : item.technologies}</Text>
+              <Text style={styles.itemBadgeSub}>{techOf(item).join(', ')}</Text>
+              {ctx.onProfessional && item?._id && (item.needsFix || linesOfEntry('projects', item).length < 2) ? (
+              <TouchableOpacity onPress={() => ctx.onProfessional('projects', item)} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={`make ${item.name || 'this'} professional`}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={{ color: T.ink, fontSize: 13, textDecorationLine: 'underline' }}>{item.needsFix ? 'needs fix: make this professional' : 'make this professional'}</Text>
+              </TouchableOpacity>
+            ) : null}
             </View>
             <View style={{ flexDirection: 'row' }}>
               <TouchableOpacity onPress={() => {

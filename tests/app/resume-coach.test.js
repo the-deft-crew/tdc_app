@@ -403,11 +403,15 @@ const typeInto = async (m, label, v) => { const i = H.find(m.tree, (n) => n.type
     await H.tick(30); m.rerender();
     let tv = H.textOf(m.tree);
     // feat/coach-v3-ux: an old V3 server (quality, no progress): the friendly header and the flags as plain tips
-    ok(new RegExp("your resume: \\d+/100 · (needs work|getting there|strong|ready to send)").test(tv) && !/% strength/.test(tv) && !/your resume: 48%/.test(tv) && !/weak/.test(tv), "coach v4, v3 on (old server): the header shows the V4 score and label, not the server's V3 number", tv.slice(0, 200));
-    const nf = H.find(m.tree, (n) => n.props?.testID === "coach-next-fix");
-    ok(nf && /next best fix/.test(H.textOf(nf)) && /grew user base by 1/.test(H.textOf(nf)) && !/Project 3/.test(H.textOf(nf)) && !H.find(nf, (n) => n.props?.testID === "coach-fix-it"), "…only the top flag as the next best fix (no 'fix it' without a key)");
+    ok(/\d+% complete · (needs work|getting there|strong|ready to send)/.test(tv) && !/% strength/.test(tv) && !/your resume: 48%/.test(tv) && !/weak/.test(tv), "coach v4, v3 on (old server): the header shows the V4 score and label, not the server's V3 number", tv.slice(0, 200));
+    // coach polish: the flags are the compact header's fixes (collapsed); a flag with nothing to open has no "fix" button
+    ok(!H.find(m.tree, (n) => n.props?.testID === "coach-compact-list") && !/grew user base by 1/.test(tv), "…the flags collapsed under one row");
+    await press(m, "3 fixes");
+    const fl = H.find(m.tree, (n) => n.props?.testID === "coach-compact-list");
+    ok(fl && /grew user base by 1/.test(H.textOf(fl)) && /Project 3/.test(H.textOf(fl)) && !H.find(fl, (n) => n.props?.testID === "coach-compact-fix-0"), "…open: every flag, no 'fix' without something to open");
+    await press(m, "3 fixes");
     ok(!H.find(m.tree, (n) => n.props?.testID === "chat-recruiter-flags") && !/What a recruiter would flag/.test(tv) && !/alert-circle/.test(JSON.stringify(H.find(m.tree, (n) => n.props?.name === "alert-circle-outline") ? "alert-circle" : "")), "no recruiter flags panel, no red ! icons");
-    ok(/see all tips \(3\)/.test(tv), "…'see all tips (3)' for the rest");
+    ok(/3 fixes/.test(tv), "…'3 fixes'");
     await typeInto(m, "your answer", "v3 rewrite");
     await press(m, "send", 60);
     tv = H.textOf(m.tree);

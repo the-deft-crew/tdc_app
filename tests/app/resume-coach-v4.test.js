@@ -180,7 +180,10 @@ global.__DEV__ = false;
   ok(heading(b) === "The job you want" && /step 1 of 10/.test(txt(b)), "a resume with no saved step opens at the role (step 1 of 10 on the fresher track)", heading(b));
   ok(H.find(b.tree, (n) => n.props?.testID === "role-input").props.value === "Marketing intern", "the role is prefilled from the older targetJobs");
   ok(H.find(b.tree, (n) => n.props?.testID === "step-guide-role") && /why it matters/.test(txt(b)), "every step says why it matters");
-  ok(/your resume fills \d+% of a page; aim for 70%\+/.test(txt(b)) && !/measuring/.test(txt(b)), "the page bar: 'your resume fills N% of a page; aim for 70%+' (the estimate until measured)");
+  // coach polish: the page bar is now one of the compact header's fixes (collapsed until tapped)
+  ok(H.find(b.tree, (n) => n.props?.testID === "builder-compact") && !/your resume fills/.test(txt(b)), "the compact header: x% complete, section dots, the fixes collapsed");
+  H.find(b.tree, (n) => n.props?.testID === "builder-compact-fixes").props.onPress();
+  ok(/your resume fills \d+% of a page: aim for 70%\+/.test(txt(b)) && !/measuring/.test(txt(b)), "the page fill is a fix: 'your resume fills N% of a page: aim for 70%+' (the estimate until measured)", txt(b));
   ok(btn(b, "skip for now"), "the role can be skipped too");
   H.find(b.tree, (n) => n.props?.testID === "role-input").props.onChangeText("Data analyst"); await H.tick(2); b.rerender();
   await tap(b, "Continue", 60);

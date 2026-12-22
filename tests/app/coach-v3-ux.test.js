@@ -143,58 +143,52 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   let m = E.mount(E.el());
   await H.tick(40); m.rerender();
   let tv = H.textOf(m.tree);
-  ok(/your resume: \d+\/100 · (needs work|getting there|strong|ready to send)/.test(tv) && !/your resume: \d+%/.test(tv) && /recruiter check: /.test(tv) && !!byId(m.tree, "coach-progress"), "coach v4: header 'your resume: N/100 · <V4 label>' and the recruiter check (no V3 %)", tv.slice(0, 160));
-  const secs = byId(m.tree, "coach-progress-sections");
-  ok(secs && ["role", "education", "projects", "experience", "summary"].every((k) => !!byId(secs, `coach-chip-${k}`)) && /–/.test(H.textOf(byId(secs, "coach-chip-experience"))) && /•/.test(H.textOf(byId(secs, "coach-chip-role"))), "5 section chips, to do • / not applicable –");
+  ok(/\d+% complete · (needs work|getting there|strong|ready to send)/.test(tv) && !/your resume: \d+%/.test(tv) && !!byId(m.tree, "coach-compact"), "coach polish: one compact header '<N>% complete · <V4 label>' (no big cards)", tv.slice(0, 160));
+  ok(["contact", "summary", "education", "experience", "projects", "skills"].every((k) => !!byId(m.tree, `coach-compact-dot-${k}`)) && /(done|missing|needs fix)/.test(byId(m.tree, "coach-compact-dot-projects").props.accessibilityLabel), "one small dot per section: done / needs fix / missing");
   ok(!byId(m.tree, "chat-recruiter-flags") && !/What a recruiter would flag|old flag|% strength/.test(tv) && !H.find(m.tree, (n) => n.props?.name === "alert-circle-outline"), "no recruiter flags panel, no red ! icons, no V2 strength");
-  const nf = byId(m.tree, "coach-next-fix");
-  ok(nf && /next best fix/.test(H.textOf(nf)) && /add your best project/.test(H.textOf(nf)) && !/Sales dashboard/.test(H.textOf(nf)) && !!byId(nf, "coach-fix-it"), "only the top tip as the next best fix, with 'fix it'");
-  ok(/see all tips \(3\)/.test(tv), "'see all tips (3)'");
-  const sheetModal = () => H.find(m.tree, (n) => n.type === "Modal" && byId(n, "coach-tips-sheet"));
-  ok(sheetModal() && !sheetModal().props.visible, "the tips sheet starts closed");
-  await press(m, "coach-see-all-tips");
-  ok(sheetModal().props.visible && TIPS.every((t, i) => H.textOf(byId(m.tree, "coach-tips-sheet")).includes(t.text) && !!byId(m.tree, `coach-tip-fix-${i}`)), "see all tips opens the sheet: every tip with 'fix it'");
+  ok(/3 fixes/.test(H.textOf(byId(m.tree, "coach-compact-fixes"))) && !byId(m.tree, "coach-compact-list") && !/Sales dashboard/.test(tv), "'3 fixes' as one collapsed row");
+  await press(m, "coach-compact-fixes");
+  ok(TIPS.every((t, i) => H.textOf(byId(m.tree, "coach-compact-list")).includes(t.text) && !!byId(m.tree, `coach-compact-fix-${i}`)), "tapping it opens the list: each fix on one line with 'fix'");
+  await press(m, "coach-compact-fixes");
+  ok(!byId(m.tree, "coach-compact-list"), "…and tapping again closes it");
   ok(/question 1 of ~8/.test(H.textOf(byId(m.tree, "coach-question-count"))), "'question 1 of ~8'");
   ok(ROLE_CHIPS.every((c) => !!byId(m.tree, `coach-chip-reply-${c}`)), "quick replies under the question: target roles + skip");
   ok(!byId(m.tree, "coach-resume-banner"), "a fresh chat: no 'continue where you left off'");
   ok(!byId(m.tree, "coach-version-badge"), "no dev badge in a non-dev build");
 
-  console.log("── typing: the next best fix steps aside");
+  console.log("── typing: the compact header stays (it is small)");
   {
     const box = () => H.find(m.tree, (n) => n.type === "TextInput" && n.props.accessibilityLabel === "your answer");
     box().props.onFocus?.({}); await H.tick(5); m.rerender();
-    ok(!byId(m.tree, "coach-next-fix") && !!byId(m.tree, "coach-progress"), "answer box focused: the next best fix hides (the header stays)");
+    ok(!!byId(m.tree, "coach-compact"), "answer box focused: the compact header stays");
     box().props.onBlur?.({}); await H.tick(5); m.rerender();
-    ok(!!byId(m.tree, "coach-next-fix"), "…and shows again when the box is left");
+    ok(!!byId(m.tree, "coach-compact"), "…and when the box is left");
   }
 
   console.log("── quick reply chip, hint, section chip, collapse");
   await press(m, "coach-chip-reply-Software Engineer Intern", 50);
   tv = H.textOf(m.tree);
-  ok(lastSay() === "Software Engineer Intern" && /your resume: \d+\/100/.test(tv) && /✓/.test(H.textOf(byId(m.tree, "coach-chip-role"))), "a chip sends its text; the header and the role chip update (✓)");
+  ok(lastSay() === "Software Engineer Intern" && /\d+% complete/.test(tv), "a chip sends its text; the header updates");
   ok(/question 2 of ~8/.test(H.textOf(byId(m.tree, "coach-question-count"))), "…'question 2 of ~8'");
   const hints = H.findAll(m.tree, (n) => n.props?.testID === "coach-hint");
   ok(hints.some((h) => H.textOf(h) === "e.g. BBA at IBA Karachi, 2022 – 2026") && /what are you studying, where, and until when\?/.test(tv), "the coach's example shows apart (grey), the question stays short");
-  await press(m, "coach-chip-education");
-  ok(E.nav.calls.some((c) => c[0] === "navigate" && c[1] === "ResumeBuilder" && c[2].stepKey === "education" && c[2].resumeId === "c1"), "a section chip opens that part of the builder");
-  await press(m, (n) => /hide sections/.test(n.props.accessibilityLabel || ""));
-  ok(store.get("tdc.coach.progressCollapsed") === "1" && !byId(m.tree, "coach-progress-sections") && !env.animated, "collapsing hides the chips, is remembered, and skips the animation with reduce motion on");
-  await press(m, (n) => /show sections/.test(n.props.accessibilityLabel || ""));
-  ok(store.get("tdc.coach.progressCollapsed") === "0" && !!byId(m.tree, "coach-progress-sections"), "…and opens again");
+  await press(m, "coach-compact-dot-education");
+  ok(E.nav.calls.some((c) => c[0] === "navigate" && c[1] === "ResumeBuilder" && c[2].stepKey === "education" && c[2].resumeId === "c1"), "a section dot opens that part of the builder");
 
   console.log("── fix it");
-  await press(m, "coach-fix-it", 50);
+  await press(m, "coach-compact-fixes");
+  await press(m, "coach-compact-fix-0", 50);
   let g = S.gets[S.gets.length - 1];
-  ok(g.params.topic === "projects" && !g.params.entryId && /tell me about your best project/.test(H.textOf(m.tree)), "'fix it' asks that question (the chat reopens on the tip's key)", JSON.stringify(g.params));
-  await press(m, "coach-see-all-tips");
-  await press(m, "coach-tip-fix-1", 50);
+  ok(g.params.topic === "projects" && !g.params.entryId && /tell me about your best project/.test(H.textOf(m.tree)), "'fix' asks that question (the chat reopens on the tip's key)", JSON.stringify(g.params));
+  if (!byId(m.tree, "coach-compact-list")) await press(m, "coach-compact-fixes");
+  await press(m, "coach-compact-fix-1", 50);
   g = S.gets[S.gets.length - 1];
-  ok(g.params.topic === "project_empty" && g.params.entryId === "p9" && /what did you do yourself in Sales dashboard\?/.test(H.textOf(m.tree)) && !H.find(m.tree, (n) => n.type === "Modal" && byId(n, "coach-tips-sheet")).props.visible, "a tip from the sheet: its key and entry; the sheet closes");
+  ok(g.params.topic === "project_empty" && g.params.entryId === "p9" && /what did you do yourself in Sales dashboard\?/.test(H.textOf(m.tree)), "a fix from the list: its key and entry");
 
   console.log("── bullet preview: keep / edit / try again / skip");
   H.find(m.tree, (n) => n.type === "TextInput" && n.props.accessibilityLabel === "your answer").props.onFocus?.({});
   await answer(m, "i made the menu page");
-  ok(!!byId(m.tree, "coach-next-fix"), "a preview card replaces the answer box while focused: the next best fix comes back");
+  ok(!!byId(m.tree, "coach-compact"), "a preview card replaces the answer box: the compact header is still there");
   let bp = byId(m.tree, "coach-bullet-preview");
   ok(bp && /Built a cafe website's menu page in HTML/.test(H.textOf(bp)) && /i made the menu page/.test(H.textOf(bp)) && !byId(m.tree, "coach-quick-replies") && !H.find(m.tree, (n) => n.type === "TextInput" && n.props.accessibilityLabel === "your answer"), "the rewrite shows as a compact card (old line above), not a long message");
   await press(m, "coach-bullet-retry", 50);
@@ -205,7 +199,7 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   await press(m, "coach-bullet-keep-edited", 50);
   let kept = S.kept[S.kept.length - 1];
   ok(kept && kept.entryId === "p1" && JSON.stringify(kept.lines) === JSON.stringify(["Built the menu page in HTML", "Tested it with 5 friends"]), "✎ edit then keep: the edited lines are kept by the entry's id", JSON.stringify(kept));
-  ok(new RegExp("your resume: \\d+/100 · (needs work|getting there|strong|ready to send)").test(H.textOf(m.tree)) && /✓/.test(H.textOf(byId(m.tree, "coach-chip-projects"))) && ["no", "skip"].every((c) => !!byId(m.tree, `coach-chip-reply-${c}`)), "after keeping: the score, the projects chip and the next chips update");
+  ok(/\d+% complete · (needs work|getting there|strong|ready to send)/.test(H.textOf(m.tree)) && ["no", "skip"].every((c) => !!byId(m.tree, `coach-chip-reply-${c}`)), "after keeping: the score and the next chips update");
   await answer(m, "the menu again");
   await press(m, "coach-bullet-keep", 50);
   kept = S.kept[S.kept.length - 1];
@@ -248,7 +242,7 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   E = mountEnv(); m = E.mount(E.el());
   await H.tick(40); m.rerender();
   tv = H.textOf(m.tree);
-  ok(!byId(m.tree, "coach-progress") && !byId(m.tree, "coach-next-fix") && !byId(m.tree, "coach-quick-replies") && /Resume progress/.test(tv) && /Show an example/.test(tv), "V2: no new header, tips or chips; 'Resume progress' and 'Show an example' as before");
+  ok(!byId(m.tree, "coach-progress") && !byId(m.tree, "coach-compact") && !byId(m.tree, "coach-next-fix") && !byId(m.tree, "coach-quick-replies") && /Resume progress/.test(tv) && /Show an example/.test(tv), "V2: no new header, tips or chips; 'Resume progress' and 'Show an example' as before");
   m.unmount();
   env.v3 = true;
 

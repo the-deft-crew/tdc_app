@@ -10,7 +10,7 @@ import { color as T, MAX_FONT_SCALE } from '../../../theme/tokens';
 import { indexOfKey, keyOf, styles } from './builderShared';
 
 export default function renderStep2(ctx) {
-  const { addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate } = ctx;
+  const { showGpa, setShowGpa, addHandlers, confirmRemove, currentResume, editingEduIndex, eduCurrent, eduDegree, eduEndDate, eduField, eduGpa, eduInstitution, eduSemester, eduStartDate, formatDateForInput, removeItem, saveItem, saveListItem, setEditingEduIndex, setEduCurrent, setEduDegree, setEduEndDate, setEduField, setEduGpa, setEduInstitution, setEduSemester, setEduStartDate } = ctx;
     const items = currentResume?.education || [];
 
     const handleAddEducation = ({ quiet } = {}) => saveItem.run(async () => {
@@ -111,9 +111,15 @@ export default function renderStep2(ctx) {
           onChangeText={setEduInstitution}
         />
 
+        {/* coach polish: CGPA is optional and hidden behind a small link (most students leave it off) */}
+        {!(showGpa || String(eduGpa || '').trim()) && setShowGpa ? (
+          <TouchableOpacity onPress={() => setShowGpa(true)} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', marginBottom: 6 }} accessibilityRole="button" accessibilityLabel="add CGPA (optional)" testID="edu-add-cgpa">
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={{ color: T.ink, fontSize: 13, textDecorationLine: 'underline' }}>+ add CGPA (optional, only if 3.0+ or strong)</Text>
+          </TouchableOpacity>
+        ) : null}
         <View style={styles.inputGridRow}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.inputLabel}>CGPA / GPA</Text>
+          {showGpa || String(eduGpa || '').trim() || !setShowGpa ? <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.inputLabel}>CGPA / GPA (optional)</Text>
             <TextInput
               style={styles.textInput}
               placeholder="e.g. 3.8 / 4.0"
@@ -121,7 +127,7 @@ export default function renderStep2(ctx) {
               value={eduGpa}
               onChangeText={setEduGpa}
             />
-          </View>
+          </View> : null}
           <View style={{ flex: 1, marginLeft: 8 }}>
             <Text style={styles.inputLabel}>Current Semester (Optional)</Text>
             <TextInput

@@ -53,18 +53,30 @@ global.__DEV__ = false;
     H.byLabel(m.tree, "try again").props.onPress();
     await H.tick(30);
     const header = H.find(m.tree, (n) => n.type === "Header");
-    ok(header?.props.title === "Sana Khan – HR Intern", "the title is the resume's name ('<Full name> – <title>')", header?.props.title);
+    // coach polish: the name in the header, the role on its own line under it (a long "name – role" was cut off)
+    ok(header?.props.title === "Sana Khan" && H.textOf(H.find(m.tree, (n) => n.props?.testID === "view-role")) === "HR Intern", "the header is the name, with the role on a second line", header?.props.title);
     ok(state.makes === 1, "the preview PDF is made once, right away", state.makes);
     ok(/2 pages/.test(text()) && /Compact · A4/.test(text()), "page count, template and A4 are shown", text());
     const viewer = H.find(m.tree, (n) => n.type === "WebView");
     if (OS === "ios") ok(viewer?.props.source?.uri === "file:///cache/Sana%20Khan%20Resume.pdf", "iPhone: the preview is the PDF file itself (pinch zoom in WKWebView)", JSON.stringify(viewer?.props.source));
     else ok(viewer?.props.source?.html === "<html>same html</html>" && viewer.props.setBuiltInZoomControls, "Android without the PDF module: the same HTML as the PDF, with zoom", JSON.stringify(viewer?.props));
 
-    ok(!H.byLabel(m.tree, "build by chatting"), "preview hides chat when the coach is disabled");
+    ok(!H.byLabel(m.tree, "Edit with coach") && !H.byLabel(m.tree, "build by chatting"), "preview hides the coach when it is disabled");
     coachEnabled = true;
     m.rerender();
-    H.byLabel(m.tree, "build by chatting").props.onPress();
-    ok(nav.calls.some(([screen, params]) => screen === "ResumeCoachChat" && params.resumeId === "r9"), "the preview Chat option opens the existing resume's conversation");
+    // coach polish: Download PDF first, then Preview, Edit with coach, Edit form, Share (no "Build by chatting" pill)
+    const acts = H.findAll(H.find(m.tree, (n) => n.props?.testID === "view-actions"), (n) => n.type === "TouchableOpacity").map((n) => n.props.accessibilityLabel);
+    ok(JSON.stringify(acts) === JSON.stringify(["Download PDF", "Preview", "Edit with coach", "Edit form", "Share"]) && !H.byLabel(m.tree, "build by chatting"), "the actions in order: Download PDF, Preview, Edit with coach, Edit form, Share", JSON.stringify(acts));
+    H.byLabel(m.tree, "Edit with coach").props.onPress();
+    ok(nav.calls.some(([screen, params]) => screen === "ResumeCoachChat" && params.resumeId === "r9" && params.review === true), "Edit with coach opens this resume's chat at the next fix");
+    H.byLabel(m.tree, "Edit form").props.onPress();
+    ok(nav.calls.some(([screen, params]) => screen === "ResumeBuilder" && params.resumeId === "r9" && params.step == null), "Edit form opens the builder");
+    ok(!H.find(m.tree, (n) => n.type === "Modal")?.props.visible, "Preview: closed at first");
+    H.byLabel(m.tree, "Preview").props.onPress();
+    m.rerender();
+    ok(H.find(m.tree, (n) => n.type === "Modal")?.props.visible && H.find(m.tree, (n) => n.props?.testID === "view-full"), "Preview opens the PDF full screen");
+    H.find(m.tree, (n) => n.type === "Modal").props.onRequestClose();
+    m.rerender();
     coachEnabled = false;
     m.rerender();
     H.byLabel(m.tree, "see what is missing").props.onPress();
@@ -76,7 +88,7 @@ global.__DEV__ = false;
     ok(nav.calls.some((c) => c[0] === "ResumeBuilder" && c[1].step === 3 && c[1].resumeId === "r9") && nav.calls.some((c) => c[0] === "ResumeTemplate"), "edit chips open the builder at that section / the template picker", JSON.stringify(nav.calls));
 
     console.log("   save and share are separate; one at a time");
-    const saveLabel = OS === "android" ? "Save to phone" : "Save to Files";
+    const saveLabel = "Download PDF"; // coach polish: one name on both phones (Android saves to the phone, iPhone to Files)
     ok(H.byLabel(m.tree, saveLabel) && H.byLabel(m.tree, "Share"), `two buttons: "${saveLabel}" and "Share"`);
     state.saveResult = OS === "android"
       ? { status: "saved", where: "Downloads", uri: "content://downloads/Sana%20Khan%20Resume.pdf", message: "Saved to Downloads" }

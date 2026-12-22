@@ -98,4 +98,7 @@ export const chatStart = async (resumeId, { topic, entryId, alt, review } = {}) 
 export const chatSay = async (resumeId, text) => data(await client().post(`/resume/ai/chat/${resumeId}`, { text }, { headers: V3_CLIENT_HEADERS, timeout: 60000 }));
 export const chatKeep = async (resumeId, body) => data(await client().post(`/resume/ai/chat/${resumeId}/keep`, body, { headers: V3_CLIENT_HEADERS, timeout: 30000 }));
 export const chatNext = async (resumeId) => data(await client().post(`/resume/ai/chat/${resumeId}/next`, {}, { headers: V3_CLIENT_HEADERS, timeout: 60000 }));
+// coach polish: one-tap fixes (merge a duplicate, capitals) and "make this professional" for one entry
+export const tidyResume = async (resumeId, body) => data(await client().post(`/resume/ai/tidy/${resumeId}`, body, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
+export const assistEntry = async (resumeId, field, entryId, role) => data(await client().post("/resume/ai/assist/entry", { resumeId, field, entryId, ...(role ? { role } : {}) }, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));
 export const fetchQuality = async (resumeId) => data(await client().get(`/resume/ai/quality/${resumeId}`, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));

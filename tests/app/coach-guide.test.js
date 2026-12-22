@@ -100,17 +100,17 @@ const lastSay = () => [...S.posts].reverse().find((p) => /\/chat\/c1$/.test(p.ur
   ok(gc && /how to write: projects/.test(H.textOf(gc)) && /we made a website/.test(H.textOf(byId(gc, "coach-guide-weak"))) && /Built the menu page/.test(H.textOf(byId(gc, "coach-guide-strong"))), "a guide card: what good looks like, a weak and a strong example", gc && H.textOf(gc));
   ok(!/how to write: projects\. …/.test(H.textOf(m.tree)), "…shown as a card, not the long text");
 
-  console.log("── inline tip; the header hides while typing and comes back after send");
+  console.log("── inline tip; the compact header stays while typing (coach polish: it is small)");
   const box = () => H.find(m.tree, (n) => n.type === "TextInput" && n.props.accessibilityLabel === "your answer");
   box().props.onFocus?.({}); await H.tick(5); m.rerender();
-  ok(!byId(m.tree, "coach-next-fix"), "typing: the tip card steps aside");
+  ok(!!byId(m.tree, "coach-compact"), "typing: the compact header stays");
   await answer(m, "Library app");
-  ok(!!byId(m.tree, "coach-next-fix"), "…and comes back after send (the box is still focused)");
+  ok(!!byId(m.tree, "coach-compact"), "…and after send");
   const tip = byId(m.tree, "coach-inline-tip");
   ok(tip && /tip: add 1–2 lines on what you did/.test(H.textOf(tip)) && /an empty entry looks unfinished/.test(H.textOf(tip)), "one inline tip after the answer", tip && H.textOf(tip));
-  ok(/see all tips/.test(H.textOf(m.tree)), "\"see all tips\" stays");
+  ok(/\d+ fix(es)?/.test(H.textOf(byId(m.tree, "coach-compact-fixes"))), "the fixes row stays");
   await typeInto(m, "your answer", "i");
-  ok(!byId(m.tree, "coach-next-fix"), "typing again hides it again");
+  ok(!!byId(m.tree, "coach-compact"), "typing again: still there");
 
   console.log("── \"what i improved\" on the preview");
   await press(m, "send", 40);

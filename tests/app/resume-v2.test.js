@@ -208,7 +208,7 @@ global.__DEV__ = false;
   const sticky = H.find(m.tree, (n) => n.type === "KeyboardStickyView");
   const scrollV = H.find(m.tree, (n) => n.type === "KeyboardAwareScrollView");
   ok(sticky && H.textOf(sticky).includes("Continue") && !H.textOf(scrollV).includes("Continue"), "coach on: the step buttons are pinned above the keyboard, outside the scroll view");
-  ok(/fix everything/.test(text(m)) && /build it by chatting/.test(text(m)), "…the coach bar (fix everything, build it by chatting)");
+  ok(/fix everything/.test(text(m)) && /edit with coach/.test(text(m)) && !/build it by chatting/.test(text(m)), "…the coach bar (fix everything, edit with coach: the resume has entries)");
   for (let i = 0; i < 10; i++) await tap(m, "Continue", 30);
   await tap(m, "Finish & Preview", 60);
   // owner (29 Nov): finish → straight to the template step (templates always open; download waits there)

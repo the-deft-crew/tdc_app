@@ -34,6 +34,8 @@ const MODS = {
   "expo-asset": "export const Asset = { fromModule: () => ({ downloadAsync: async () => {}, uri: '' }) };",
   "expo-haptics": "export const impactAsync = async () => {}; export const notificationAsync = async () => {}; export const ImpactFeedbackStyle = {}; export const NotificationFeedbackType = {};",
   "expo-image": "export { Image } from 'react-native';",
+  // coach polish: the score rings (react-native-svg) as plain SVG in the browser
+  "react-native-svg": "import React from 'react'; const mk = (t) => function SvgPart(p) { const { children, strokeLinecap, strokeDasharray, strokeDashoffset, strokeWidth, ...rest } = p; return React.createElement(t, { ...rest, strokeLinecap, strokeDasharray, strokeDashoffset, strokeWidth }, children); }; export const Circle = mk('circle'); export const G = mk('g'); export const Path = mk('path'); const Svg = mk('svg'); export default Svg;",
   "@tanstack/react-query": "export const useQuery = () => ({ data: null }); export const useQueryClient = () => ({ invalidateQueries() {} });",
 };
 const APPMODS = [ // app files replaced by request ending

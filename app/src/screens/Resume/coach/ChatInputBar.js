@@ -35,6 +35,7 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
   const [voice, setVoice] = useState(null); // VoiceButton's status
   const textRef = useRef("");
   textRef.current = text;
+  const voicedRef = useRef(false); // feat/coach-agent: the box holds words from the mic (sent marked as spoken)
   const cbs = useRef({});
   cbs.current = { onSend, onTyping };
   const insets = useSafeAreaInsets ? useSafeAreaInsets() : { bottom: 0 };
@@ -48,11 +49,13 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
   }, []);
   useImperativeHandle(ref, () => ({
     get: () => textRef.current,
-    clear: () => { textRef.current = ""; setText(""); },
+    clear: () => { textRef.current = ""; voicedRef.current = false; setText(""); },
     restore: (submitted) => setText((draft) => { const v = draft || String(submitted || "").slice(0, MAX_LEN); textRef.current = v; return v; }),
-    set: (v) => { const t = String(v || "").slice(0, MAX_LEN); textRef.current = t; setText(t); },
+    set: (v) => { const t = String(v || "").slice(0, MAX_LEN); textRef.current = t; voicedRef.current = false; setText(t); },
+    voiced: () => voicedRef.current,
   }), []);
   const addVoice = useCallback((words) => {
+    voicedRef.current = true;
     setText((draft) => { const v = joinVoice(draft, words); textRef.current = v; return v; });
     cbs.current.onTyping?.();
   }, []);

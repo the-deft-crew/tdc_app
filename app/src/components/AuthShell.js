@@ -10,11 +10,12 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
 } from 'react-native';
+// fix/app-polish: the keyboard library the app already ships (KeyboardProvider in App.js): the focused field and,
+// with bottomOffset, the button under it scroll above the keyboard on iOS and on Android (edge-to-edge, where the
+// old Android KeyboardAvoidingView did nothing)
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { color as T, font as F, MAX_FONT_SCALE } from '../theme/tokens';
@@ -37,7 +38,7 @@ export const AUTH = {
 
 const STEPS = ['email', 'code', 'new password'];
 
-export function AuthShell({ step = 1, icon, title, subtitle, onBack, children, footer, top }) {
+export function AuthShell({ step = 1, icon, title, subtitle, onBack, children, footer, top, keyboardOffset = 24 }) {
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={T.ink} />
@@ -56,13 +57,14 @@ export function AuthShell({ step = 1, icon, title, subtitle, onBack, children, f
         <View style={{ width: 40 }} />
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={s.scroll}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-        >
+      <KeyboardAwareScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={s.scroll}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        bottomOffset={keyboardOffset}
+      >
           {/* step bar (only on the 3 password-reset screens) */}
           {step ? (
           <View style={s.steps}>
@@ -94,8 +96,7 @@ export function AuthShell({ step = 1, icon, title, subtitle, onBack, children, f
           <View style={{ marginTop: 26 }}>{children}</View>
 
           {footer ? <View style={s.footer}>{footer}</View> : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -26,6 +26,9 @@ const MAX_H = LINE * MAX_LINES + PAD * 2; // 5 lines, then it scrolls
 export const joinVoice = (draft, text) => [String(draft || "").trim(), String(text || "").trim()].filter(Boolean).join(" ").slice(0, MAX_LEN);
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
+// the hook is picked once (a test may mock safe-area without it), then called on every render: no conditional hook
+const useInsets = typeof useSafeAreaInsets === "function" ? useSafeAreaInsets : () => ({ bottom: 0 });
+
 function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFocus, onBlur, onTyping }, ref) {
   const [text, setText] = useState("");
   const [height, setHeight] = useState(MIN_H);
@@ -38,7 +41,7 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
   const voicedRef = useRef(false); // feat/coach-agent: the box holds words from the mic (sent marked as spoken)
   const cbs = useRef({});
   cbs.current = { onSend, onTyping };
-  const insets = useSafeAreaInsets ? useSafeAreaInsets() : { bottom: 0 };
+  const insets = useInsets();
 
   useEffect(() => { let live = true; loadVoiceLang().then((l) => { if (live) setLang(l); }); return () => { live = false; }; }, []);
 

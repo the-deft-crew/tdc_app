@@ -526,6 +526,9 @@ export default function FeedScreen({ navigation, feedCreateRef }) {
           onViewableItemsChanged={onViewableItemsChanged.current}
           viewabilityConfig={viewabilityConfig.current}
           contentContainerStyle={{ paddingBottom: 100 }}
+          // fix/app-polish: with the search keyboard open, a tap on a post works the first time and a scroll hides it
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           ListEmptyComponent={!loading ? renderEmpty : null}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={true}

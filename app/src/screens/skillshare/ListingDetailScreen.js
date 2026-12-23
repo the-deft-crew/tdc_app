@@ -20,6 +20,8 @@ import useMyProfessionalProfile from '../../hooks/useMyProfessionalProfile';
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
 import ScreenHeader, { HeaderIconButton } from "../../ui/ScreenHeader";
 import { plainError } from "../../utils/plainError";
+import EmptyState from "../../ui/EmptyState";
+import { isNotFound } from "../../api/notFound"; // fix/app-polish
 const { width } = Dimensions.get('window');
 const HERO_WIDTH = width - 40; // matches the ScrollView's 20px content padding on each side
 
@@ -44,6 +46,8 @@ export default function ListingDetailScreen({ route, navigation }) {
   const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  // fix/app-polish: the listing doesn't exist (removed, or an old / mistyped link): a not-found screen, not an error
+  const [notFound, setNotFound] = useState(false);
   const [existingInquiryThread, setExistingInquiryThread] = useState(cached?.thread || null);
   const [hasActiveMatch, setHasActiveMatch] = useState(cached?.hasActiveMatch || false);
   const [activeAttachmentIndex, setActiveAttachmentIndex] = useState(0);
@@ -67,6 +71,7 @@ export default function ListingDetailScreen({ route, navigation }) {
 
     try {
       setError(null);
+      setNotFound(false);
 
       const data = await getListingById(id);
       if (!isMounted.current) return;
@@ -96,7 +101,9 @@ export default function ListingDetailScreen({ route, navigation }) {
 
       LISTING_CACHE[`${id}:${currentUserId || 'anon'}`] = { listing: data, thread, hasActiveMatch: activeMatch };
     } catch (err) {
-      if (isMounted.current) setError(err.message || 'Failed to load listing details');
+      if (!isMounted.current) return;
+      if (isNotFound(err)) setNotFound(true);
+      else setError(plainError(err, "couldn't load this listing."));
     } finally {
       isFetching.current = false;
       if (isMounted.current) { setLoading(false); setRefreshing(false); }
@@ -177,6 +184,24 @@ export default function ListingDetailScreen({ route, navigation }) {
         <StatusBar barStyle="dark-content" backgroundColor={T.paper} />
         <LoadingRing size="large" />
         <Text style={styles.loadingText}>loading...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (notFound || (!error && !listing)) {
+    return (
+      <SafeAreaView style={styles.centerContainer} edges={['top', 'bottom']}>
+        <StatusBar barStyle="dark-content" backgroundColor={T.paper} />
+        <TouchableOpacity style={[styles.errorBack, { top: insets.top + 12 }]} onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="back">
+          <Ionicons name="arrow-back" size={22} color={INK} />
+        </TouchableOpacity>
+        <EmptyState
+          mood="sus"
+          title="listing not found."
+          line="it may have been removed, or the link is old."
+          actionLabel="go back"
+          onAction={goBack}
+        />
       </SafeAreaView>
     );
   }

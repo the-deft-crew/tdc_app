@@ -37,7 +37,8 @@ import ChatProvider from "./app/src/context/ChatContext";
 import AppNavigator from "./app/src/navigation/AuthNavigator";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { StatusBar, View, Platform, InteractionManager, AppState } from "react-native";
+import { StatusBar, View, Platform, InteractionManager, AppState, Alert } from "react-native";
+import { isObjectId, INVALID_LINK } from "./app/src/api/notFound"; // fix/app-polish
 import { watchFlags, flagOn } from "./app/src/api/appFlags";
 import { APP_VERSION } from "./app/src/utils/appVersion";
 import ResumeProvider from "./app/src/context/ResumeContext";
@@ -328,6 +329,14 @@ function ExternalDeepLink() {
         if (!navigationRef?.isReady?.()) return;
 
         console.log("[ExternalDeepLink] handling:", url, "parts:", parts);
+
+        // fix/app-polish: a link to one item needs a real id; an old or mistyped one says so instead of opening a
+        // screen that can only fail ("Request failed with status code 400")
+        const ID_LINKS = { post: 1, user: 1, chat: 1, listing: 1, match: 1, inquiry: 1, confession: 1 };
+        if (ID_LINKS[parts[0]] && !isObjectId(parts[1])) {
+          Alert.alert(INVALID_LINK.title, INVALID_LINK.text);
+          return;
+        }
 
         if (parts[0] === "post" && parts[1]) {
           openTarget("PostDetailScreen", { postId: parts[1] });

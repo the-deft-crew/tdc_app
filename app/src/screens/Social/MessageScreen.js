@@ -295,6 +295,15 @@ export default function MessagesScreen() {
     }, [loadAll])
   );
 
+  // fix/app-polish: "new chat" / "find people": the people search is a tab of Social. Inside Social it's a sibling
+  // tab; opened from the main stack (MessagesScreen route: a deep link, a push, the home header) there is no "Search"
+  // here, so open Social at its Search tab (the tap did nothing before).
+  const openPeopleSearch = useCallback(() => {
+    const names = navigation.getState?.()?.routeNames || [];
+    if (names.includes('Search')) navigation.navigate('Search');
+    else navigation.navigate('Social', { screen: 'Search' });
+  }, [navigation]);
+
   // Hardware back
   const goBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -487,7 +496,7 @@ export default function MessagesScreen() {
         actionLabel={!search && filter === 'all' ? 'find people' : undefined}
         centerAction
         actionVariant="accent"
-        onAction={!search && filter === 'all' ? () => navigation.navigate('Search') : undefined}
+        onAction={!search && filter === 'all' ? openPeopleSearch : undefined}
       />
     </View>
   );
@@ -507,7 +516,7 @@ export default function MessagesScreen() {
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.titlePillText}>{totalUnread > 99 ? '99+' : totalUnread}</Text>
               </View>
             ) : null}
-            <HeaderIconButton dark icon="create-outline" label="new chat" onPress={() => navigation.navigate('Search')} />
+            <HeaderIconButton dark icon="create-outline" label="new chat" onPress={openPeopleSearch} />
           </>
         }
       />

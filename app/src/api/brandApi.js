@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { API_BASE } from "../config/server";
 import { TIMEOUT } from "../config/timeouts";
+import { installInvalidIdAsNotFound } from "./notFound"; // fix/app-polish
 
 // ─────────────────────────────────────────────────────
 // BASE URL RESOLUTION (only computed once)
@@ -26,6 +27,8 @@ const api = axios.create({
   maxContentLength: 10 * 1024 * 1024,
   maxBodyLength: 10 * 1024 * 1024,
 });
+// fix/app-polish: a malformed id (400 INVALID_ID) is "not found"
+installInvalidIdAsNotFound(api);
 require("../lib/suspension").guardAxios(api); // feat/account-suspension: the suspended screen
 
 // ─────────────────────────────────────────────────────

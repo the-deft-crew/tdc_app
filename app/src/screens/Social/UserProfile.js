@@ -23,6 +23,7 @@ import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
 import { plainError } from "../../utils/plainError";
 import { metaEvents } from "../../analytics/metaEvents";
 import { SERVER_ORIGIN } from "../../config/server";
+import { isNotFound } from "../../api/notFound"; // fix/app-polish
 const { width, height } = Dimensions.get('window');
 const API_URL = `${SERVER_ORIGIN}/api/social`;
 const COMMENTS_POLL_INTERVAL = 6000;
@@ -145,6 +146,8 @@ export default function UserProfile({ route, navigation }) {
   const [isReceived, setIsReceived] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [isBlockedByUser, setIsBlockedByUser] = useState(false);
+  // fix/app-polish: the profile doesn't exist (deleted account, or an old / mistyped link: 400 INVALID_ID → 404)
+  const [notFound, setNotFound] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false); // connect / accept / reject / cancel / disconnect
   const [openingChat, setOpeningChat] = useState(false);
   const [loadingConnections, setLoadingConnections] = useState(false);
@@ -345,6 +348,7 @@ export default function UserProfile({ route, navigation }) {
       }
 
       setProfileData(res.data.profile);
+      setNotFound(false);
       hasProfileRef.current = true;
 
       const posts = (res.data.posts || []).map(post => {
@@ -392,6 +396,8 @@ export default function UserProfile({ route, navigation }) {
         setIsBlockedByUser(true);
         setBlockStatus('blocked_by_user');
         if (!hasProfileRef.current) Alert.alert("Blocked", "You have been blocked by this user");
+      } else if (!hasProfileRef.current && isNotFound(err)) {
+        setNotFound(true);
       } else if (!hasProfileRef.current) {
         Alert.alert("Error", "Failed to load profile");
       }
@@ -1560,6 +1566,25 @@ export default function UserProfile({ route, navigation }) {
 
   // ============ LOADING ============
   if (loading) return <ProfileSkeleton />;
+
+  // ============ NOT FOUND (fix/app-polish) ============
+  if (notFound && !profileData) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <StatusBar barStyle="dark-content" backgroundColor={T.paper} />
+        <ScreenHeader title="profile" />
+        <View style={styles.blockedFullContainer}>
+          <EmptyState
+            mood="sus"
+            title="profile not found."
+            line="this account may have been deleted, or the link is old."
+            actionLabel="go back"
+            onAction={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('HomeTabs'))}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   // ============ BLOCKED STATES ============
   if (isBlocked) {

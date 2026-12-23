@@ -36,6 +36,9 @@ import ImagePreviewModal from '../../../../components/media/ImagePreviewModal';
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
 import { SERVER_ORIGIN } from "../../config/server";
 import { fetchWithTimeout } from "../../config/timeouts";
+import EmptyState from "../../ui/EmptyState";
+import { isNotFound } from "../../api/notFound"; // fix/app-polish
+import { plainError } from "../../utils/plainError";
 // ==================== DESIGN TOKENS ====================
 const C = {
   white: T.white,
@@ -273,6 +276,8 @@ export default function MatchChatScreen({ route, navigation }) {
   const [socket, setSocket] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState(null);
+  // fix/app-polish: the match doesn't exist (ended and removed, or an old / mistyped link)
+  const [notFound, setNotFound] = useState(false);
   const [typing, setTyping] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -444,6 +449,7 @@ export default function MatchChatScreen({ route, navigation }) {
     try {
       setLoading(true);
       setError(null);
+      setNotFound(false);
 
       if (matchId) {
         const data = await getMatchConversation(matchId);
@@ -483,8 +489,9 @@ export default function MatchChatScreen({ route, navigation }) {
         }
       }
     } catch (err) {
-      console.error('Error fetching match:', err);
-      setError(err.message || 'failed to load match');
+      console.error('Error fetching match:', err?.message);
+      if (isNotFound(err)) setNotFound(true);
+      else setError(plainError(err, 'failed to load match'));
     } finally {
       setLoading(false);
     }
@@ -671,6 +678,21 @@ export default function MatchChatScreen({ route, navigation }) {
         <StatusBar barStyle="dark-content" backgroundColor={C.white} />
         <LoadingRing size="large" />
         <Text style={styles.loadingText}>loading chat…</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <SafeAreaView style={styles.center} edges={['top', 'bottom']}>
+        <StatusBar barStyle="dark-content" backgroundColor={C.white} />
+        <EmptyState
+          mood="sus"
+          title="chat not found."
+          line="this match may have ended, or the link is old."
+          actionLabel="go back"
+          onAction={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('HomeTabs'))}
+        />
       </SafeAreaView>
     );
   }

@@ -13,6 +13,7 @@ import {
   TextInput,
   StatusBar,
   Platform,
+  KeyboardAvoidingView,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -323,7 +324,9 @@ export default function SettingsScreen({ navigation }) {
         animationType="none"
         onRequestClose={closeDeleteModal}
       >
-        <View style={styles.modalOverlay}>
+        {/* fix/app-polish: typing "delete my account" lifts the dialog above the keyboard (iOS; an Android modal
+            window resizes by itself) so its buttons stay visible on small phones */}
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <Animated.View
             style={[
               styles.modalContent,
@@ -543,7 +546,7 @@ export default function SettingsScreen({ navigation }) {
               </>
             )}
           </Animated.View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

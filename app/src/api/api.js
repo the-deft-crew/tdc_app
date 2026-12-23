@@ -7,6 +7,7 @@ import Constants from 'expo-constants';
 import { API_BASE, SERVER_ORIGIN } from "../config/server";
 import { TIMEOUT } from "../config/timeouts";
 import { installSuspensionGuard } from "../lib/suspension"; // feat/account-suspension
+import { installInvalidIdAsNotFound } from "./notFound"; // fix/app-polish
 const getBaseURL = () => {
   console.log('__DEV__ is:', __DEV__);
 
@@ -33,6 +34,9 @@ const api = axios.create({
 
 // feat/account-suspension: every call says this app has the suspended screen; a 403 ACCOUNT_SUSPENDED shows it
 installSuspensionGuard(axios, api);
+// fix/app-polish: a malformed id (400 INVALID_ID) is "not found" for every screen (direct axios calls and this instance)
+installInvalidIdAsNotFound(axios);
+installInvalidIdAsNotFound(api);
 
 // Ultra-fast in-memory cache with TTL
 class MemoryCache {

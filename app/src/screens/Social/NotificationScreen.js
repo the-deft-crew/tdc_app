@@ -10,6 +10,7 @@
 // - Light polling (20s) only while this screen is open
 
 import LoadingRing from "../../ui/LoadingRing";
+import EmptyState from "../../ui/EmptyState";
 import React, { useState, useEffect, useContext, useRef, useCallback, useMemo } from 'react';
 import { View, FlatList, StatusBar, Alert, AppState, RefreshControl, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -93,6 +94,9 @@ export default function NotificationScreen({ navigation }) {
   const [loadingMore, setLoadingMore] = useState(false);
   // the social unread number from the server (counts pages not loaded yet); null until known
   const [serverUnread, setServerUnread] = useState(null);
+  // fix/app-polish: the list couldn't be loaded (offline, server error) and nothing is shown yet: an error with a
+  // retry, not the empty "all caught up" list. A failed refresh over a list already shown keeps that list.
+  const [loadError, setLoadError] = useState(false);
 
   const config = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const pollRef = useRef(null);
@@ -143,8 +147,10 @@ export default function NotificationScreen({ navigation }) {
       // a full first page: there may be older ones (at worst one empty request at the end of the list)
       saveHasMore(raw.length >= Social.PAGE);
       setServerUnread(unread);
+      setLoadError(false);
     } catch (err) {
       if (err.response?.status === 401) save([]);
+      else setLoadError(true);
     } finally {
       fetchingRef.current = false;
       setLoading(false);
@@ -397,6 +403,19 @@ export default function NotificationScreen({ navigation }) {
 
       {loading ? (
         <NotifSkeleton />
+      ) : loadError && notifications.length === 0 ? (
+        <View style={styles.error}>
+          <EmptyState
+            mood="panic"
+            title="couldn't load your notifications."
+            line="check your connection and try again."
+            actionLabel="try again"
+            onAction={() => {
+              setLoading(true);
+              fetchNotifications();
+            }}
+          />
+        </View>
       ) : (
         <FlatList
           data={data}
@@ -436,4 +455,5 @@ export default function NotificationScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: T.paper },
   more: { paddingVertical: 16, alignItems: 'center' },
+  error: { flex: 1, justifyContent: 'center' },
 });

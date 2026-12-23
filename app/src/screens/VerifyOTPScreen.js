@@ -90,6 +90,8 @@ export default function VerifyOTP({ route, navigation }) {
   return (
     <AuthShell
       step={2}
+      // the code boxes AND the verify button under them stay above the keyboard (small iPhones)
+      keyboardOffset={120}
       icon="shield-checkmark-outline"
       title="check your email"
       subtitle={

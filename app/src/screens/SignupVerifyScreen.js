@@ -150,6 +150,8 @@ export default function SignupVerifyScreen({ route, navigation }) {
   return (
     <AuthShell
       step={0}
+      // the code boxes AND the verify button under them stay above the keyboard (small iPhones)
+      keyboardOffset={120}
       icon="mail-unread-outline"
       title="check your email"
       subtitle={

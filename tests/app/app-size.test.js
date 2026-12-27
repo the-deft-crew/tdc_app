@@ -44,7 +44,7 @@ const walk = (d, out = []) => {
   const appJson = JSON.parse(H.read("app.json")).expo;
   const plugins = (appJson.plugins || []).map((p) => (Array.isArray(p) ? p[0] : p));
   ok(!plugins.some((p) => REMOVED.includes(p)), "no config plugin entry for them", plugins.join(", "));
-  ok(appJson.version === "1.3.6", "version 1.3.6 (the release Android and iOS both build: 18 Dec 2026)", appJson.version);
+  ok(appJson.version === "1.3.7", "version 1.3.7 (the release Android and iOS both build: the owner's 24 Dec 2026 bump, confirmed 27 Dec)", appJson.version);
 
   console.log("── eas.json: CPU types");
   const eas = JSON.parse(H.read("eas.json"));

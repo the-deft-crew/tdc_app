@@ -72,6 +72,7 @@ import QueryPersistHost from "./app/src/lib/persistedQueries"; // Q-3c (flag per
 import TabletFrame from "./app/src/ui/TabletFrame"; // Q-4 (flag tabletLayout)
 import AmbassadorInviteHost from "./app/src/crew/AmbassadorInviteHost";
 import AmbassadorPopupHost from "./app/src/crew/AmbassadorPopupHost"; // feat/ambassador-popup (ambassadorPopupV1)
+import VideoPopupHost from "./app/src/popup/VideoPopupHost"; // feat/video-popup: the admin's video popup, once per person
 import AppAlertHost, { installAppAlert } from "./app/src/components/AppAlert";
 import ErrorBoundary from "./app/src/ui/ErrorBoundary"; // fix/app-batch1
 
@@ -428,6 +429,8 @@ function AppContent() {
             <AmbassadorInviteHost />
             {/* feat/ambassador-popup: once, for a new student on this phone, after the tour and the permission asks */}
             <AmbassadorPopupHost />
+            {/* feat/video-popup: the admin's video (e.g. New Year), once per person while live; waits for a free screen */}
+            <VideoPopupHost />
 
             <CelebrationHost />
             <TourOverlay />

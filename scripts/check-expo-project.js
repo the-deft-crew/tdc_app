@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// fix/expo-project-guard: app.json must point at the one Expo project the store builds use, d14cdf3a (@aqkhan621/tdc).
+// fix/expo-project-guard: app.json must point at the one Expo project the store builds use, d14cdf3a (@tdc007/tdc; owner aqkhan621 until 27 Dec 2026, the owner moved it to tdc007).
 // It was changed to another project (@aqkhan622/Testting) twice (8 and 13 Dec 2026), so builds and updates went to
 // different projects. The pre-commit hook (.githooks/pre-commit, installed by `npm install` / `npm ci` through
 // "prepare") runs this on the app.json being committed; tests/app/eas-project.test.js runs the same check in the gate.
@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const EXPECTED = Object.freeze({ owner: "aqkhan621", slug: "tdc", projectId: "d14cdf3a-2494-4d4f-bee0-90f862bf3389", updatesUrl: "https://u.expo.dev/d14cdf3a-2494-4d4f-bee0-90f862bf3389" });
+const EXPECTED = Object.freeze({ owner: "tdc007", slug: "tdc", projectId: "d14cdf3a-2494-4d4f-bee0-90f862bf3389", updatesUrl: "https://u.expo.dev/d14cdf3a-2494-4d4f-bee0-90f862bf3389" });
 // fix/ios-project-id (18 Dec 2026): eas-cli logged into another account rewrote the working copy's app.json to
 // @aqkhan622/Testting (112506b0) a third time, this time updates.url too, and an iOS build went there. Never in any
 // tracked config: the old project's id or account, nor any other project's update URL / id.

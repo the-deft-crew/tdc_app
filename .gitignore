@@ -94,5 +94,5 @@ yarn-error.*
 credentials.json
 
 # Local Expo override for testing on another Expo account (README): never committed. app.json stays on
-# @aqkhan621/tdc (scripts/check-expo-project.js, the pre-commit hook).
+# @tdc007/tdc (scripts/check-expo-project.js, the pre-commit hook).
 app.config.local.js

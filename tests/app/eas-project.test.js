@@ -1,4 +1,4 @@
-// fix/eas-project: one Expo project, d14cdf3a (@aqkhan621/tdc), the one the store builds listen to for updates.
+// fix/eas-project: one Expo project, d14cdf3a (@tdc007/tdc, owner aqkhan621 until 27 Dec 2026), the one the store builds listen to for updates.
 // Until 3 Dec 2026 app.json pointed at two: owner / projectId at 112506b0 (@aqkhan622/Testting) while updates.url
 // asked d14cdf3a, so a build from this checkout landed in one project and its phones asked the other for updates
 // (and an `eas update` from here never reached them). This fails if they ever point at different projects again,
@@ -10,7 +10,7 @@ const { ok, done } = H.counter();
 const ROOT = path.join(__dirname, "..", "..");
 
 const PROJECT_ID = "d14cdf3a-2494-4d4f-bee0-90f862bf3389";
-const OWNER = "aqkhan621";
+const OWNER = "tdc007"; // 27 Dec 2026: the owner moved the project from aqkhan621 to tdc007 (same project d14cdf3a)
 const SLUG = "tdc";
 const UPDATES_URL = `https://u.expo.dev/${PROJECT_ID}`;
 const OLD_PROJECT = "112506b0-7553-4a1b-afeb-6a37019cc15f"; // @aqkhan622/Testting: not used by the app any more
@@ -120,7 +120,7 @@ function checkConfig(e, label) {
     c = build("1", true);
     // fix/ios-project-id: the override may change dev-only values, never the project (owner / slug / projectId / updates.url)
     ok(c.owner === OWNER && c.slug === SLUG && c.extra?.eas?.projectId === PROJECT_ID && c.updates?.url === `https://u.expo.dev/${PROJECT_ID}` && c.name === "tdc dev"
-      && warnings.filter((x) => /WARNING: app\.config\.local\.js points at another Expo project \(owner, slug, extra\.eas\.projectId, updates\.url\)\. Ignored: this build uses @aqkhan621\/tdc/.test(x)).length === 1,
+      && warnings.filter((x) => /WARNING: app\.config\.local\.js points at another Expo project \(owner, slug, extra\.eas\.projectId, updates\.url\)\. Ignored: this build uses @tdc007\/tdc/.test(x)).length === 1,
       "EXPO_LOCAL_OVERRIDE=1: the local file can't move the project (owner, slug, projectId, updates.url pinned; a loud warning); dev-only values pass (name)", `${c.owner}/${c.slug} ${warnings.join(" | ")}`);
     ok(c.extra?.meta && "enabled" in c.extra.meta, "…on top of app.config.js's own result (extra.meta kept)");
     c = build("1", false);
@@ -137,7 +137,7 @@ function checkConfig(e, label) {
     let c2;
     try { c2 = require(path.join(tmp, "app.config.js"))({ config: moved2 }); } finally { console.warn = w; }
     ok(c2.owner === OWNER && c2.slug === SLUG && c2.extra.eas.projectId === PROJECT_ID && c2.updates.url === `https://u.expo.dev/${PROJECT_ID}` && c2.ios.infoPlist.EXUpdatesURL === `https://u.expo.dev/${PROJECT_ID}`,
-      "app.json rewritten to @aqkhan622/Testting (incl. updates.url and an iOS EXUpdatesURL): every platform still resolves to @aqkhan621/tdc (d14cdf3a)", JSON.stringify({ o: c2.owner, s: c2.slug }));
+      "app.json rewritten to @aqkhan622/Testting (incl. updates.url and an iOS EXUpdatesURL): every platform still resolves to @tdc007/tdc (d14cdf3a)", JSON.stringify({ o: c2.owner, s: c2.slug }));
     ok(warnings.some((x) => /WARNING: app\.json points at another Expo project \(owner, slug, extra\.eas\.projectId, updates\.url, ios\.infoPlist\.EXUpdatesURL\)/.test(x)) && warnings.some((x) => /git restore app\.json/.test(x)),
       "…with a loud warning naming what was ignored and how to put app.json back", warnings.join(" | "));
     ok(!JSON.stringify(c2).includes(OLD_PROJECT) && !/aqkhan622/.test(JSON.stringify(c2)), "…and nothing of the old project is left in the resolved config");

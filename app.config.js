@@ -96,8 +96,8 @@ module.exports = ({ config }) => {
   const pin = (cfg, from) => {
     const { config: out, changed } = require("./scripts/check-expo-project").pinProject(cfg);
     if (changed.length) {
-      console.warn(`\ntdc: WARNING: ${from} points at another Expo project (${changed.join(", ")}). Ignored: this build uses @aqkhan621/tdc (d14cdf3a).`);
-      console.warn("tdc: put app.json back (git restore app.json) and log eas-cli into the aqkhan621 account (npx eas-cli whoami).\n");
+      console.warn(`\ntdc: WARNING: ${from} points at another Expo project (${changed.join(", ")}). Ignored: this build uses @tdc007/tdc (d14cdf3a).`);
+      console.warn("tdc: put app.json back (git restore app.json) and log eas-cli into the tdc007 account (npx eas-cli whoami).\n");
     }
     return out;
   };

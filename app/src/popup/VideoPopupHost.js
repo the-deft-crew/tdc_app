@@ -4,17 +4,19 @@
 //     (the server says whether guests see it; this phone remembers). Test popups reach admins only.
 //   - when: Home is ready, the tour isn't running, nothing else is on screen (the tour gate: alerts, celebrations,
 //     permission prompts, the after-onboarding sheets), the keyboard is down, the app is in front. Asked on open, on
-//     every return to the app (at most every 5 min, so a phone left open sees it at 00:00), and on account changes.
+//     every return to the app (at most every 5 min), and on account changes. Never on a timer while the app stays
+//     open (fix/video-popup-device: that was one request per user every 5 min).
 //   - it holds the tour gate while it shows, so nothing else opens on top.
 //   - plays muted (tap the video for sound), the close button shows at once, the cover image while it loads.
 //     Counted once it plays: "shown", then "closed" / "cta". A video that won't load is skipped this time and tried
 //     again on the next open; after 3 failures on this phone it's reported ("error") and not tried again.
 //   - the optional button opens a screen only if the app has it.
-// Reduce motion: no fade. Kill switch: FLAG_VIDEO_POPUP_V1=off on the server (the server then sends no popup).
+// Sound: tapping for sound also plays through the iPhone's silent switch (the app's own sounds respect it, so the
+// app's usual audio mode comes back when the popup closes). Reduce motion: no fade. Kill switch: FLAG_VIDEO_POPUP_V1=off on the server (the server then sends no popup).
 // Mounted once in App.js.
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, AppState, Keyboard, Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { Video, ResizeMode } from "expo-av";
+import { Audio, Video, ResizeMode } from "expo-av";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AuthContext } from "../context/AuthContext";
 import { TourContext } from "../engagement/tour/TourProvider";
@@ -22,6 +24,7 @@ import { holdTour, releaseTour, isTourHeld } from "../engagement/tour/tourGate";
 import * as afterOnboarding from "../onboarding/afterOnboarding";
 import { navigationRef } from "../navigation/navigationRef";
 import { navigateAnywhere, pathTo } from "../navigation/routes";
+import { configureAudio } from "../lib/soundManager";
 import { color as T, font as F, MAX_FONT_SCALE } from "../theme/tokens";
 
 export const SEEN_KEY = (id, who) => `@tdc_video_popup_seen:${id}:${who}`; // "1": shown on this phone
@@ -37,6 +40,9 @@ const deps = {
   storage: AsyncStorage,
   everyMs: 1000,
   now: () => Date.now(),
+  // iPhone: sound even with the silent switch on, only after the tap; back to the app's usual mode after
+  loud: () => Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false, shouldDuckAndroid: true, playThroughEarpieceAndroid: false }),
+  quiet: () => configureAudio(),
 };
 
 /** The popup for this person now, or null. who: the account id, or "guest" */
@@ -86,7 +92,7 @@ export function VideoPopup({ popup, onClose, onCta, onPlaying, onFail, reduceMot
     <Modal visible transparent animationType={reduceMotion ? "none" : "fade"} onRequestClose={onClose} statusBarTranslucent>
       <View style={s.backdrop} testID="video-popup" accessibilityViewIsModal>
         <View style={s.frame}>
-          <Pressable onPress={() => setMuted((m) => !m)} style={s.videoWrap} accessibilityRole="button" accessibilityLabel={muted ? "turn the sound on" : "turn the sound off"} testID="video-popup-sound">
+          <Pressable onPress={() => setMuted((m) => { if (m) Promise.resolve().then(deps.loud).catch(() => {}); return !m; })} style={s.videoWrap} accessibilityRole="button" accessibilityLabel={muted ? "turn the sound on" : "turn the sound off"} testID="video-popup-sound">
             <Video
               testID="video-popup-video"
               style={s.video}
@@ -178,7 +184,6 @@ export default function VideoPopupHost() {
         setPopup(p);
         return;
       }
-      if (deps.now() - lastAsk.current >= RECHECK_MS && !asking.current && !popup) ask();
       timer = setTimeout(loop, deps.everyMs);
     };
     timer = setTimeout(loop, deps.everyMs);
@@ -194,6 +199,7 @@ export default function VideoPopupHost() {
     if (event) send(p.id, event);
     setPopup(null);
     releaseTour(HOLD);
+    Promise.resolve().then(deps.quiet).catch(() => {});
     if (event === "cta") setTimeout(() => navigateAnywhere(navigationRef, p.ctaRoute, { from: "video-popup" }), 250);
   };
   const onPlaying = () => {
@@ -209,6 +215,7 @@ export default function VideoPopupHost() {
     if (n >= MAX_FAILS) send(p.id, "error"); // the server stops sending it to this account
     setPopup(null);
     releaseTour(HOLD);
+    Promise.resolve().then(deps.quiet).catch(() => {});
   };
 
   return <VideoPopup popup={popup} reduceMotion={reduceMotion} onClose={() => finish("closed")} onCta={() => finish("cta")} onPlaying={onPlaying} onFail={onFail} />;

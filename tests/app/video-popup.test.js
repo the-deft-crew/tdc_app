@@ -27,7 +27,8 @@ const tokens = { color: new Proxy({}, { get: () => "#111" }), font: new Proxy({}
   const SCREENS = new Set(["Points", "Career", "BrandOffers"]);
   const mocks = {
     react: React, "react-native": rn, "@react-native-async-storage/async-storage": { __esModule: true, default: AsyncStorage },
-    "expo-av": { Video: "Video", ResizeMode: { CONTAIN: "contain" } },
+    "expo-av": { Video: "Video", ResizeMode: { CONTAIN: "contain" }, Audio: { setAudioModeAsync: async () => {} } },
+    "/lib/soundManager": { configureAudio: async () => {} },
     "/context/AuthContext": { AuthContext: Auth },
     "/engagement/tour/TourProvider": { TourContext: Tour },
     "/engagement/tour/tourGate": gate,
@@ -42,6 +43,11 @@ const tokens = { color: new Proxy({}, { get: () => "#111" }), font: new Proxy({}
   const calls = [];
   Host._test.deps.get = async (url) => { calls.push(["get", url]); return { data: { data: { popup: server } } }; };
   Host._test.deps.post = async (url, body) => { calls.push(["post", url, body.event]); return { data: { success: true } }; };
+  const audio = [];
+  Host._test.deps.loud = async () => { audio.push("loud"); };
+  Host._test.deps.quiet = async () => { audio.push("quiet"); };
+  let clock = 1e6;
+  Host._test.deps.now = () => clock;
   const NY = { id: "p1", title: "New Year", videoUrl: "https://cdn/v.mp4", posterUrl: "https://cdn/p.jpg", ctaLabel: "See deals", ctaRoute: "BrandOffers", endsAt: "2027-01-07T18:59:00Z", test: false };
   const show = (auth = { token: "t", user: { _id: "u1", role: "student" }, isGuest: false }, tour = { running: false, homeReady: true }) =>
     mount(React.createElement(Auth.Provider, { value: auth }, React.createElement(Tour.Provider, { value: tour }, React.createElement(Host.default))));
@@ -82,6 +88,8 @@ const tokens = { color: new Proxy({}, { get: () => "#111" }), font: new Proxy({}
   await H.byLabel(m.tree, "turn the sound on").props.onPress();
   m.rerender();
   ok(videoOf(m).props.isMuted === false && !!H.byLabel(m.tree, "turn the sound off"), "tap the video: sound on");
+  await H.tick(10);
+  ok(audio.includes("loud"), "…and it plays through the iPhone's silent switch (only after the tap)");
   ok(/tap for sound|sound on/.test(H.textOf(popupOf(m))), "a hint about the sound once it loaded");
   ok(!!H.byLabel(m.tree, "See deals"), "the admin's button (its screen exists)");
   await H.byLabel(m.tree, "See deals").props.onPress();
@@ -89,6 +97,7 @@ const tokens = { color: new Proxy({}, { get: () => "#111" }), font: new Proxy({}
   ok(!popupOf(m) && posts("cta") === 1, "button: closes, 'cta' counted");
   ok(navs.length === 1 && navs[0][0] === "BrandOffers" && navs[0][1].from === "video-popup", "…and opens that screen");
   ok(!gate.isTourHeld(), "…the tour gate is free again");
+  ok(audio[audio.length - 1] === "quiet", "…and the app's usual audio mode is back (its sounds respect the silent switch)");
   m.unmount();
 
   console.log("── once per person");
@@ -144,6 +153,17 @@ const tokens = { color: new Proxy({}, { get: () => "#111" }), font: new Proxy({}
   m = show();
   await H.tick(120); m.rerender();
   ok(!popupOf(m), "the app in the background: waits");
+  m.unmount();
+
+  console.log("── no timer requests");
+  reset(); server = null;
+  m = show();
+  await H.tick(80);
+  const gets = () => calls.filter((c) => c[0] === "get").length;
+  const first = gets();
+  clock += 60 * 60 * 1000; // an hour with the app open
+  await H.tick(200);
+  ok(first === 1 && gets() === 1, "the app open for an hour: still one request (no polling)", String(gets()));
   m.unmount();
 
   console.log("── a video that won't load");

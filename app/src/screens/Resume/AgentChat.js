@@ -10,6 +10,12 @@
 //   - voice: the words go in the box (any of English / Urdu / Sindhi), and are sent marked as spoken
 //   - the AI down: the message stays in the box; twice in a row: "use the guided coach" (the old coach)
 // Never calls the old chat endpoints (chatSay / chatKeep / quick saves): only /resume/ai/agent/*.
+// Batch 4 (flag coachChatV2 on; off = all of the above, unchanged): the coach's messages are short bubbles and nothing
+// is saved by a turn. Under a message: its skills as yellow chips with ✓ (tap to keep / tap again to leave out) and
+// "add" (POST /agent/:id/confirm { accept, reject }); a project / experience as a card with Add / Edit / Skip; at the
+// 15-skill cap "replace <weakest>" or "keep <weakest>" (never dropped silently). After a save: a small resume card
+// (name, course, section, "N skills added") with Undo. A save the resume standard refuses (422): one line in the
+// student's language, the chips and the box untouched. The old quick chips ("what's missing?" …) are not shown.
 //   params: { resumeId }
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Modal, TextInput, Pressable } from "react-native";
@@ -20,14 +26,17 @@ import Screen from "../../ui/Screen";
 import ScreenHeader from "../../ui/ScreenHeader";
 import { ResumeContext } from "../../context/ResumeContext";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../theme/tokens";
-import { SPEAK_FLAG } from "../../resume/coach";
+import { SPEAK_FLAG, COACH_V2_FLAG } from "../../resume/coach";
 import useFlag from "../../hooks/useFlag";
-import { agentStart, agentSay, agentChoose, agentSkill, agentUndo, agentEdit, agentError, AGENT_CHIPS } from "../../resume/agent";
+import { agentStart, agentSay, agentChoose, agentSkill, agentUndo, agentEdit, agentConfirm, agentError, AGENT_CHIPS } from "../../resume/agent";
 import ChatInputBar from "./coach/ChatInputBar";
 import ChatErrorBoundary from "./coach/ChatErrorBoundary";
 import QuickReplies from "./coach/QuickReplies";
 import ChangesCard from "./agent/ChangesCard";
 import LivePreview from "./agent/LivePreview";
+import V2Chips, { capOf } from "./agent/V2Chips";
+import SuggestionCard, { editText } from "./agent/SuggestionCard";
+import SavedCard from "./agent/SavedCard";
 
 const LINE_KEY = { workExperience: "achievements", projects: "bullets", activities: "bullets", volunteering: "bullets" };
 const NAME_KEY = { projects: "name", workExperience: "company", education: "institution", activities: "organisation", volunteering: "organisation", certifications: "name", awards: "title" };
@@ -45,6 +54,9 @@ export default function AgentChat() {
   const { resumeId } = route.params || {};
   const { replaceResume, resumes = [], currentResume } = useContext(ResumeContext) || {};
   const speakOn = useFlag(SPEAK_FLAG) === true;
+  const v2 = useFlag(COACH_V2_FLAG) === true;
+  const [pending, setPending] = useState({}); // v2: id → the suggestion still waiting for a tap
+  const [off, setOff] = useState(() => new Set()); // v2: chips without the ✓
   const [messages, setMessages] = useState([]);
   const [buttons, setButtons] = useState([]);
   const [working, setWorking] = useState(null);
@@ -67,6 +79,7 @@ export default function AgentChat() {
     if (d.working !== undefined) setWorking(d.working || null);
     if (d.resume) { setResume(d.resume); if (replaceResume) replaceResume(d.resume); }
     if (d.v4) setV4(d.v4);
+    if (d.proposal && Array.isArray(d.proposal.items)) setPending(Object.fromEntries(d.proposal.items.map((x) => [x.id, x])));
   };
 
   useEffect(() => {
@@ -80,17 +93,19 @@ export default function AgentChat() {
         setWorking(d.working || null);
         if (d.resume) { setResume(d.resume); if (replaceResume) replaceResume(d.resume); }
         if (d.v4) setV4(d.v4);
+        if (d.proposal && Array.isArray(d.proposal.items)) setPending(Object.fromEntries(d.proposal.items.map((x) => [x.id, x])));
       } catch (e) { if (live) setErr(agentError(e).text); }
     })();
     return () => { live = false; };
   }, [resumeId, retry]);
   useEffect(() => { const t = setTimeout(() => scroll.current?.scrollToEnd?.({ animated: true }), 60); return () => clearTimeout(t); }, [messages.length, buttons.length]);
 
+  const lastLang = () => ([...messages].reverse().find((m) => m.from === "tdc" && m.reply_language) || {}).reply_language || "en";
   const run = async (fn, { restore } = {}) => {
     if (busy) return;
     setBusy(true); setErr("");
     try { take(await fn()); setFallback(false); } catch (e) {
-      const x = agentError(e);
+      const x = agentError(e, lastLang());
       setErr(x.text);
       if (x.fallback) setFallback(true);
       if (restore && x.keep) bar.current?.restore(restore);
@@ -141,6 +156,17 @@ export default function AgentChat() {
     run(() => agentEdit(resumeId, { field: ed.change.field, entryId: ed.change.entryId, title: ed.title, bullets: ed.text.split("\n").map((l) => l.trim()).filter(Boolean) }));
   };
 
+  // ---------- v2: the taps on the suggestions ----------
+  const confirm = (body) => run(async () => {
+    const d = await agentConfirm(resumeId, body);
+    setOff((o) => { const n = new Set(o); for (const id of [...(body.accept || []), ...(body.reject || [])]) n.delete(id); return n; });
+    return d;
+  });
+  const toggle = (id) => setOff((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const editCard = (it) => { bar.current?.set(editText(it)); };
+  const chipsOf = (m) => (m.v2 && Array.isArray(m.chips) ? m.chips.map((c) => pending[c.id]).filter(Boolean) : []);
+  const cardsOf = (m) => (m.v2 && Array.isArray(m.suggestions) ? m.suggestions.filter((x) => x.kind !== "skill").map((x) => pending[x.id]).filter(Boolean) : []);
+
   const lastTdc = [...messages].reverse().find((m) => m.from === "tdc");
   return (
     <Screen>
@@ -153,12 +179,24 @@ export default function AgentChat() {
               <View key={`${i}-${m.at || ""}`}>
                 <View style={[s.row, m.from === "me" && s.mine]}>
                   {m.from !== "me" ? <View style={s.avatar}><Ionicons name="sparkles" size={14} color={T.ink} /></View> : null}
-                  <View style={[s.msg, m.from === "me" ? s.me : s.tdc, m.pending && s.pending]} testID={m.from === "me" ? "agent-me" : "agent-tdc"}>
+                  <View style={[s.msg, m.from === "me" ? s.me : s.tdc, v2 && m.from !== "me" && s.short, m.pending && s.pending]} testID={m.from === "me" ? "agent-me" : "agent-tdc"}>
                     <Text style={s.text} maxFontSizeMultiplier={MAX_FONT_SCALE}>{m.text}</Text>
                     {m.from === "me" && m.input === "voice" ? <Text style={s.meta} maxFontSizeMultiplier={MAX_FONT_SCALE}>spoken</Text> : null}
                     {m.from !== "me" && m.next ? <Text style={s.next} maxFontSizeMultiplier={MAX_FONT_SCALE} testID="agent-next">{`next: ${m.next}`}</Text> : null}
                   </View>
                 </View>
+                {v2 && m.from !== "me" ? (
+                  <>
+                    <V2Chips items={chipsOf(m)} off={off} busy={busy} lang={m.reply_language || lastLang()} onToggle={toggle} onAdd={(plan) => confirm(plan)}
+                      onReplace={(it) => confirm({ accept: [it.id], replace: { [it.id]: capOf(it).remove } })} onKeepOld={(it) => confirm({ reject: [it.id] })} />
+                    {cardsOf(m).map((it) => (
+                      <SuggestionCard key={it.id} item={it} busy={busy} onAdd={(x) => confirm({ accept: [x.id] })} onEdit={editCard} onSkip={(x) => confirm({ reject: [x.id] })} />
+                    ))}
+                    {Array.isArray(m.saved) && m.saved.length ? (
+                      <SavedCard resume={resume} saved={m.saved} turn={m.turn} undone={!!(m.turn != null && undone[m.turn])} busy={busy} onUndo={(t) => undo(t)} />
+                    ) : null}
+                  </>
+                ) : null}
                 {m.from !== "me" && Array.isArray(m.changes) && m.changes.length ? (
                   <ChangesCard changes={m.changes} turn={m.turn} undone={!!(m.turn != null && undone[m.turn])} busy={busy} onUndo={() => undo(m.turn)} onEdit={openEdit} />
                 ) : null}
@@ -190,7 +228,7 @@ export default function AgentChat() {
               </Pressable>
             ) : null}
           </ScrollView>
-          <QuickReplies chips={AGENT_CHIPS} onPick={(c) => send(c)} disabled={busy} />
+          {v2 ? null : <QuickReplies chips={AGENT_CHIPS} onPick={(c) => send(c)} disabled={busy} />}
           <View style={s.composer}>
             <ChatInputBar ref={bar} busy={busy} speakOn={speakOn} placeholder={speakOn ? "tell me anything, type or speak…" : "tell me anything about your resume…"} onSend={() => send()} />
           </View>
@@ -223,6 +261,7 @@ const s = StyleSheet.create({
   avatar: { width: 30, height: 30, borderRadius: 11, backgroundColor: T.yellowSoft, borderWidth: 1, borderColor: T.yellow, alignItems: "center", justifyContent: "center" },
   msg: { maxWidth: "85%", flexShrink: 1, borderRadius: 17, paddingHorizontal: 13, paddingVertical: 10, borderWidth: 1 },
   tdc: { backgroundColor: T.card, borderColor: T.line, borderTopLeftRadius: 5 },
+  short: { maxWidth: "78%", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderTopLeftRadius: 5 },
   me: { backgroundColor: T.yellowSoft, borderColor: T.yellow, borderTopRightRadius: 5 },
   pending: { opacity: 0.7 },
   text: { fontFamily: F.body, fontSize: 15, color: T.ink, lineHeight: 22 },

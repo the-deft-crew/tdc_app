@@ -4,6 +4,8 @@
 //   for Urdu / Sindhi, the send button (grey when empty, spinner while sending), tap-to-talk (lang sent, the language
 //   chip remembered, the 60 s auto-stop note, mic not allowed → "open settings", the daily voice cap's message, the
 //   recording deleted every time, the words put in the box and never sent by themselves).
+// Batch 3 (coachChatV2 on): one mic, no picker, no language sent; the heard words in the box to edit, "check this"
+//   when the server is not sure; the builder uses the same mic in place of HoldToTalk. Flag off: as before. JS only.
 //   node tests/app/resume-coach-input.test.js
 const path = require("path");
 const H = require("./harness");
@@ -58,12 +60,12 @@ const Audio = {
     },
   },
 };
-const env = { speak: true, settings: 0 };
+const env = { speak: true, v2: false, settings: 0 };
 function mountEnv() {
   const { React, mount } = H.makeReact();
   const { rn } = H.makeRN({ Linking: { openSettings: async () => { env.settings++; } }, AccessibilityInfo: { isReduceMotionEnabled: async () => true }, LayoutAnimation: { configureNext() {}, Presets: { easeInEaseOut: {} } } });
   const nav = { calls: [], navigate() {}, replace() {}, goBack() {} };
-  const flag = (n) => (n === "resumeCoachV3" ? true : n === "resumeSpeak" ? !!env.speak : true);
+  const flag = (n) => (n === "resumeCoachV3" ? true : n === "resumeSpeak" ? !!env.speak : n === "coachChatV2" ? !!env.v2 : true);
   const mocks = {
     react: React, "react-native": rn,
     "@expo/vector-icons": { Ionicons: "Icon" },
@@ -271,6 +273,75 @@ async function open() {
   ({ E, m } = await open());
   ok(!byId(m.tree, "coach-mic") && !byId(m.tree, "coach-voice-lang") && box(m).props.placeholder === "type your answer…", "no mic, no chip");
   m.unmount(); env.speak = true;
+
+  console.log("── coachChatV2 on: one mic, no language picker, no language sent");
+  S.reset(); store.clear(); env.speak = true; env.v2 = true;
+  ({ E, m } = await open());
+  ok(!!byId(m.tree, "coach-mic") && !byId(m.tree, "coach-voice-lang") && !byId(m.tree, "coach-voice-langs"), "the mic is there; no English / اردو / سنڌي chip or menu");
+  ok(box(m).props.placeholder === "type or speak your answer…", "the same placeholder");
+  let now2 = 2_000_000; const realNow2 = Date.now; Date.now = () => now2;
+  S.transcribe = async () => ({ text: "class mein presentation mai hi deti hoon", language: "roman_ur", confident: true });
+  const said0 = says().length;
+  await press(m, "coach-mic", 20); now2 += 4000; await press(m, "stop recording", 40);
+  let tps = S.posts.filter((p) => /transcribe$/.test(p.url));
+  ok(tps.length === 1 && (tps[0].lang === null || tps[0].lang === undefined) && tps[0].seconds === "4", "no language sent (the server detects it)", JSON.stringify(tps[0]));
+  ok(box(m).props.value === "class mein presentation mai hi deti hoon" && says().length === said0, "the heard words are in the box to edit, not sent");
+  ok(!byId(m.tree, "coach-voice-check"), "sure of the words: no \"check this\"");
+  type(m, ""); await H.tick(2); m.rerender();
+  S.transcribe = async () => ({ text: "میں نے ویب سائٹ بنائی", language: "ur", confident: false });
+  await press(m, "coach-mic", 20); now2 += 3000; await press(m, "stop recording", 40);
+  ok(box(m).props.value === "میں نے ویب سائٹ بنائی" && flat(box(m).props.style).textAlign === "right", "not sure: the words still go in the box (Urdu, right-aligned)");
+  ok(/check this/.test(H.textOf(byId(m.tree, "coach-voice-check") || {})), "…with a small \"check this\" line", H.textOf(byId(m.tree, "coach-voice-check") || {}));
+  type(m, "میں نے ویب سائٹ بنائی تھی"); await H.tick(2); m.rerender();
+  ok(!byId(m.tree, "coach-voice-check"), "the student edits the text: \"check this\" goes away");
+  S.transcribe = async () => ({ text: "maybe", language: "en", confident: false });
+  type(m, ""); await H.tick(2); m.rerender();
+  await press(m, "coach-mic", 20); now2 += 2000; await press(m, "stop recording", 40);
+  ok(!!byId(m.tree, "coach-voice-check"), "…shown again for the next unsure answer");
+  await press(m, "coach-send", 40);
+  ok(says().slice(-1)[0] === "maybe" && !byId(m.tree, "coach-voice-check") && box(m).props.value === "", "sent by the student: the box clears and \"check this\" with it");
+  S.transcribe = async () => ({ text: "", language: null, confident: false });
+  await press(m, "coach-mic", 20); now2 += 2000; await press(m, "stop recording", 40);
+  ok(/didn't catch that/.test(H.textOf(byId(m.tree, "coach-voice-msg"))) && box(m).props.value === "" && !byId(m.tree, "coach-voice-check"), "nothing heard (silence / noise): \"we didn't catch that\", the box untouched");
+  ok(A.deleted.length >= 4, "the recordings are deleted every time");
+  m.unmount();
+
+  console.log("── coachChatV2 on: the builder uses the same mic (no HoldToTalk)");
+  const SP = E.load(path.join(H.SRC, "screens/Resume/coach/StoryPrompt.js")).default;
+  const proud = (mm) => H.find(mm.tree, (n) => n.props?.accessibilityLabel === "one thing you're proud of" && typeof n.props.onChangeText === "function");
+  let sp = E.mount(E.React.createElement(SP, { section: "activities", role: "events lead", organisation: "Marketing Society", speak: true }));
+  await H.tick(10); sp.rerender();
+  ok(!H.byLabel(sp.tree, "hold to talk: answer by speaking") && !!byId(sp.tree, "builder-mic") && !!H.find(byId(sp.tree, "builder-mic"), (n) => n.props?.testID === "coach-mic"), "the tap-to-talk mic (the coach chat's), not hold to talk");
+  ok(!H.find(sp.tree, (n) => n.props?.testID === "coach-voice-lang"), "no language picker");
+  S.transcribe = async () => ({ text: "سڀني کي مان ئي سمجهائيندو آهيان", language: "sd", confident: false });
+  const nT = S.posts.filter((p) => /transcribe$/.test(p.url)).length;
+  await press(sp, "coach-mic", 20); now2 += 3000; await press(sp, "stop recording", 40);
+  tps = S.posts.filter((p) => /transcribe$/.test(p.url));
+  ok(tps.length === nT + 1 && (tps[tps.length - 1].lang == null), "no language sent");
+  ok(proud(sp) && proud(sp).props.value === "سڀني کي مان ئي سمجهائيندو آهيان", "the heard words go in \"one thing you're proud of\" to edit", proud(sp) && proud(sp).props.value);
+  ok(/check this/.test(H.textOf(byId(sp.tree, "builder-mic-msg"))), "not sure: \"check this\" under the mic", H.textOf(byId(sp.tree, "builder-mic-msg")));
+  S.transcribe = async () => ({ text: "and 200 people came", language: "en", confident: true });
+  await press(sp, "coach-mic", 20); now2 += 3000; await press(sp, "stop recording", 40);
+  ok(proud(sp).props.value === "سڀني کي مان ئي سمجهائيندو آهيان and 200 people came" && !/check this/.test(H.textOf(byId(sp.tree, "builder-mic-msg"))), "added to what was there; sure → no \"check this\"");
+  sp.unmount();
+  Date.now = realNow2;
+
+  console.log("── coachChatV2 off: the builder keeps HoldToTalk, the chat keeps the picker");
+  env.v2 = false;
+  sp = E.mount(E.React.createElement(SP, { section: "activities", role: "events lead", organisation: "Marketing Society", speak: true }));
+  await H.tick(10); sp.rerender();
+  ok(!!H.byLabel(sp.tree, "hold to talk: answer by speaking") && !byId(sp.tree, "builder-mic"), "flag off: hold to talk, as before");
+  sp.unmount();
+  ({ E, m } = await open());
+  ok(!!byId(m.tree, "coach-voice-lang"), "flag off: the language chip is back");
+  m.unmount();
+
+  console.log("── JS only (eas update)");
+  const pkgNow = JSON.parse(H.read("package.json"));
+  const vbSrc = H.read("app/src/screens/Resume/coach/VoiceButton.js");
+  const natives = (src) => (src.match(/require\("([^"]+)"\)|from "([^"]+)"/g) || []).map((x) => x.replace(/^(require\(|from )"|"\)?$/g, "")).filter((x) => !x.startsWith("."));
+  ok(natives(vbSrc).every((x) => ["react", "react-native", "@expo/vector-icons", "expo-av", "expo-file-system/legacy"].includes(x)), "the mic uses only what was already installed (expo-av, expo-file-system)", natives(vbSrc).join());
+  ok(!!pkgNow.dependencies["expo-av"] && !!pkgNow.dependencies["expo-file-system"], "…both already in package.json");
 
   console.log("── voiceLang helpers and the client");
   const VL = E.load(path.join(H.SRC, "resume/voiceLang.js"));

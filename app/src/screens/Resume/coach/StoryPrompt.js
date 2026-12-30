@@ -5,18 +5,23 @@
 //   section: activities | volunteering | workExperience | projects;  onKeep(lines); onTools(tools) (projects)
 // Resume full fix: projects also ask which tools were used (added to the project) and for a result or number, the
 // things a strong project line needs (utils/resumeRules: what it is, the tools, a result).
+// Batch 3 (coachChatV2 on): the coach chat's tap-to-talk mic (no language picked) in place of HoldToTalk; the words go
+// in "one thing you're proud of" to edit, with "check this" when the server wasn't sure. Flag off: HoldToTalk.
 import React, { useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Chip from "../../../ui/Chip";
 import Input from "../../../ui/Input";
 import Button from "../../../ui/Button";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
-import { coachCall, DID_CHIPS } from "../../../resume/coach";
+import { coachCall, DID_CHIPS, COACH_V2_FLAG } from "../../../resume/coach";
+import useFlag from "../../../hooks/useFlag";
 import SuggestionList from "./SuggestionList";
 import HoldToTalk from "./HoldToTalk";
+import { MicWithStatus } from "./VoiceButton";
 
 export default function StoryPrompt({ section = "activities", role, organisation, current, onKeep, onTools, onTyped, onTap, speak = false }) {
   const project = section === "projects";
+  const oneMic = useFlag(COACH_V2_FLAG) === true;
   const [tools, setTools] = useState("");
   const chips = DID_CHIPS[section] || DID_CHIPS.activities;
   const [did, setDid] = useState([]);
@@ -53,7 +58,9 @@ export default function StoryPrompt({ section = "activities", role, organisation
       <Input value={size} onChangeText={typed(setSize)} placeholder={project ? "e.g. used by 120 students, graded A" : "e.g. 200 people, 5 events"} maxLength={60} accessibilityLabel={project ? "a result or a number" : "how many or how big"} />
       <Text style={s.q} maxFontSizeMultiplier={MAX_FONT_SCALE}>one thing you&apos;re proud of? (optional)</Text>
       <Input value={proud} onChangeText={typed(setProud)} placeholder="one line" maxLength={240} accessibilityLabel="one thing you're proud of" />
-      {speak && <HoldToTalk onText={(t) => { setProud((p) => (p ? `${p} ${t}` : t)); }} />}
+      {speak && (oneMic
+        ? <MicWithStatus onText={(t) => { setProud((p) => (p ? `${p} ${t}` : t).slice(0, 240)); }} />
+        : <HoldToTalk onText={(t) => { setProud((p) => (p ? `${p} ${t}` : t)); }} />)}
       {!!err && <Text style={s.err} maxFontSizeMultiplier={MAX_FONT_SCALE}>{err}</Text>}
       <Button title="make my bullets" variant="accent" onPress={make} loading={busy} disabled={!ready || busy} accessibilityLabel="make my bullets" />
       {!!out?.suggestions?.length && <SuggestionList key={out.suggestions.join("|")} items={out.suggestions} onKeep={(lines) => { onTap?.(); onKeep?.(lines); }} />}

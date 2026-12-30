@@ -11,6 +11,8 @@ import { pageEstimate } from "./resumeV2";
 
 export const COACH_FLAG = "resumeCoach";
 export const SPEAK_FLAG = "resumeSpeak";
+// Batch 3: with coachChatV2 on, one mic everywhere and no language picker (the server detects the language)
+export const COACH_V2_FLAG = "coachChatV2";
 const data = (r) => r?.data?.data ?? null;
 
 export const coachCall = async (action, facts) => data(await client().post("/resume/ai/coach", { action, facts }, { timeout: 45000 }));
@@ -29,6 +31,16 @@ export async function transcribe(uri, seconds, lang) {
   if (lang) form.append("lang", lang);
   form.append("audio", { uri, name: "answer.m4a", type: "audio/m4a" });
   return data(await client().post("/resume/ai/transcribe", form, { headers: { "Content-Type": "multipart/form-data" }, timeout: 45000 }))?.text || "";
+}
+// Batch 3 (coachChatV2): no language sent; the server detects it and says how sure it is.
+// → { text, language: "en" | "roman_ur" | "ur" | "sd" | null, confident }
+export async function transcribeAuto(uri, seconds) {
+  const form = new FormData();
+  form.append("seconds", String(Math.round(seconds || 0)));
+  form.append("audio", { uri, name: "answer.m4a", type: "audio/m4a" });
+  const d = data(await client().post("/resume/ai/transcribe", form, { headers: { "Content-Type": "multipart/form-data" }, timeout: 45000 })) || {};
+  const text = typeof d.text === "string" ? d.text : "";
+  return { text, language: d.language || null, confident: d.confident !== false };
 }
 
 // ---------- the programme ----------

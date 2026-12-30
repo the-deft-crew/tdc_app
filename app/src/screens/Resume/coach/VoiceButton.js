@@ -6,11 +6,11 @@
 // it's sent, and the server doesn't keep it. Mic not allowed: one friendly line with "open settings".
 // Uses the installed expo-av (like HoldToTalk); nothing native is loaded until the mic is tapped.
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View, Linking } from "react-native";
+import { Pressable, StyleSheet, View, Text, Linking } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import LoadingRing from "../../../ui/LoadingRing";
-import { color as T } from "../../../theme/tokens";
-import { transcribe } from "../../../resume/coach";
+import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
+import { transcribe, transcribeAuto } from "../../../resume/coach";
 
 const av = () => require("expo-av").Audio;
 const fsLegacy = () => require("expo-file-system/legacy");
@@ -24,6 +24,7 @@ export const MSG = {
   tooLong: "keep it under a minute.",
   failed: "couldn't turn that into text. try again or type it.",
   start: "couldn't start recording. try again in a moment.",
+  check: "check this: we may have heard some words wrong.",
 };
 export const openSettings = () => Linking.openSettings().catch(() => {});
 const quietMode = () => av().setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true, shouldDuckAndroid: true, playThroughEarpieceAndroid: false }).catch(() => {});
@@ -40,10 +41,11 @@ export function voiceError(e) {
 }
 
 /**
- * onText(text): the recognised words (appended to the box by the bar)
+ * onText(text, { confident, language }): the recognised words (appended to the box by the bar)
+ * auto (Batch 3, coachChatV2): no language sent, the server detects it; confident false → the caller shows "check this"
  * onStatus({ state, elapsed, level, msg, settings, note }): what the bar shows (recording strip, the line under it)
  */
-export default function VoiceButton({ lang, onText, onStatus, disabled = false }) {
+export default function VoiceButton({ lang, auto = false, onText, onStatus, disabled = false }) {
   const rec = useRef(null);
   const mounted = useRef(true);
   const starting = useRef(false);
@@ -52,7 +54,7 @@ export default function VoiceButton({ lang, onText, onStatus, disabled = false }
   const timer = useRef(null);
   const level = useRef(0);
   const cb = useRef({});
-  cb.current = { onText, onStatus, lang };
+  cb.current = { onText, onStatus, lang, auto };
   const [state, setState] = useState("idle"); // idle | starting | recording | working
   const [elapsed, setElapsed] = useState(0);
   const [lvl, setLvl] = useState(0);
@@ -132,10 +134,11 @@ export default function VoiceButton({ lang, onText, onStatus, disabled = false }
       const seconds = (Date.now() - startedAt.current) / 1000;
       if (seconds < 1) { setMsg({ text: MSG.short }); return; }
       await quietMode();
-      const text = await transcribe(uri, Math.min(60, seconds), cb.current.lang);
+      const heard = cb.current.auto ? await transcribeAuto(uri, Math.min(60, seconds)) : { text: await transcribe(uri, Math.min(60, seconds), cb.current.lang), confident: true, language: null };
+      const text = heard.text;
       if (!mounted.current) return;
       if (text) {
-        cb.current.onText?.(text);
+        cb.current.onText?.(text, { confident: heard.confident !== false, language: heard.language || null });
         if (auto) setMsg({ text: MSG.autoStop, note: true });
       } else setMsg({ text: MSG.empty });
     } catch (e) {
@@ -173,6 +176,29 @@ export default function VoiceButton({ lang, onText, onStatus, disabled = false }
   );
 }
 
+/**
+ * Batch 3 (coachChatV2): the same mic for the builder (in place of HoldToTalk), with its own small line under it:
+ * recording / turning into text / the error, and "check this" when the server wasn't sure. The words go to onText
+ * (the caller puts them in its box, for the student to edit); never sent by themselves.
+ */
+export function MicWithStatus({ onText, disabled = false, testID = "builder-mic" }) {
+  const [st, setSt] = useState(null);
+  const [unsure, setUnsure] = useState(false);
+  const got = (text, meta) => { setUnsure(meta && meta.confident === false); onText?.(text, meta); };
+  const recording = st && st.state === "recording";
+  const working = st && st.state === "working";
+  const line = st && st.msg ? st.msg : recording ? `listening… ${Math.floor((st.elapsed || 0) / 60)}:${String((st.elapsed || 0) % 60).padStart(2, "0")} tap to stop` : working ? "turning your words into text..." : unsure ? MSG.check : "tap the mic and talk. your voice is turned into text and not kept.";
+  const error = !!(st && st.msg && !st.note);
+  return (
+    <View style={s.withStatus} testID={testID}>
+      <VoiceButton auto disabled={disabled} onText={got} onStatus={(x) => { setSt(x); if (x && x.state === "recording") setUnsure(false); }} />
+      {recording ? <RecordingStrip level={st.level} /> : null}
+      <Text style={[s.line, error && s.lineError, unsure && !(st && st.msg) && !recording && !working && s.lineCheck]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE} testID={`${testID}-msg`}>{line}</Text>
+      {!!(st && st.settings) && <Text onPress={openSettings} style={s.link} accessibilityRole="link" maxFontSizeMultiplier={MAX_FONT_SCALE}>open settings</Text>}
+    </View>
+  );
+}
+
 /** the strip shown in the bar while recording: red dot, timer, a simple level */
 export function RecordingStrip({ level = 0 }) {
   const bars = [0.5, 0.8, 1, 0.8, 0.5];
@@ -190,4 +216,9 @@ const s = StyleSheet.create({
   off: { opacity: 0.45 },
   levels: { flexDirection: "row", alignItems: "center", gap: 3, height: 20 },
   levelBar: { width: 3, borderRadius: 2, backgroundColor: T.danger },
+  withStatus: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginVertical: 6 },
+  line: { flexShrink: 1, fontFamily: F.body, fontSize: 12, color: T.textMuted },
+  lineError: { color: T.danger },
+  lineCheck: { fontFamily: F.bodyBold, color: T.ink },
+  link: { fontFamily: F.bodyBold, fontSize: 12, color: T.ink, textDecorationLine: "underline" },
 });

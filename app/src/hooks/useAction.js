@@ -103,7 +103,10 @@ export default function useAction(fn, options = {}) {
       if (err?.name === "AbortError" && !isTimeout(err)) return undefined;
       setError(err);
       if (opts.onError) opts.onError(err);
-      if (opts.silent) {
+      // an error the screen has already shown its own way (err.shown, e.g. the builder's resume-standard box): no alert
+      if (err?.shown) {
+        console.warn(`[action] ${opts.name || "action"} failed (shown on screen)`);
+      } else if (opts.silent) {
         console.warn(`[action] ${opts.name || "background action"} failed:`, err?.message || err);
       } else {
         Alert.alert(opts.errorTitle || "something went wrong", errorMessage(err, opts.fallback));

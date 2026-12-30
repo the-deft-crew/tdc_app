@@ -10,6 +10,7 @@
 //     cleared on logout and whenever the app version changes
 //   - guests and signed-out: every feature off, nothing asked
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { RESUME_CLIENT, RESUME_CLIENT_HEADER } from "./resumeClient"; // the server reports coachAgent / coachChatV2 only to an app that can show them
 // the api client is loaded when flags are first asked for (keeps this module light to import)
 const api = () => { const m = require("./api"); return m.default || m; };
 
@@ -84,7 +85,7 @@ export async function refreshFlags({ force = false } = {}) {
   if (!force && !state.flags && state.failedAt && Date.now() - state.failedAt < RETRY_AFTER_MS) return null;
   if (state.pending) return state.pending;
   const pending = Promise.resolve()
-    .then(() => api().get("/app/flags/me", { timeout: TIMEOUT_MS }))
+    .then(() => api().get("/app/flags/me", { timeout: TIMEOUT_MS, headers: { [RESUME_CLIENT_HEADER]: RESUME_CLIENT } }))
     .then((r) => {
       const flags = r?.data && typeof r.data === "object" ? r.data : {};
       if (state.key === key) {

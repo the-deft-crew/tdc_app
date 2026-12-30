@@ -74,7 +74,7 @@ global.__DEV__ = false;
   const src = ["screens/Resume/ResumeDashboard.js", "screens/Resume/ResumeShare.js", "screens/Resume/ResumeAnalytics.js", "screens/Resume/ResumeGapCheck.js", "screens/Resume/ResumeCoachChat.js", "screens/Resume/coach/CoachProgress.js", "screens/Resume/coach/CoachFinish.js", "screens/Resume/ViewResume.js", "components/ResumeStrength.js", "screens/Resume/ResumeBuilder.js"].map((f) => fs.readFileSync(path.join(H.SRC, f), "utf8")).join("\n");
   ok(!/resume strength|resume quality|% strength|strength \{|resumeStrength\(|ats compatibility score|analytics\.strength \|\||analytics\.completeness \|\||getting started|friendlyLabel\(q/.test(src), "no screen shows the V1 / V2 / V3 number, the AI 'ats' number or the old labels");
   ok(/score \{v4Of\(resume\)\.score\}/.test(src) && /value=\{selV4\.score\}/.test(src), "the dashboard's ring and chips show the V4 score (the AI 'ats' number is gone)");
-  ok(/X-Resume-Client'\] = 'coach-v3, coach-v4, coach-sort'/.test(fs.readFileSync(path.join(H.SRC, "api/api.js"), "utf8")), "every /resume call says coach-v4 (no AI hiring verdicts for this app)");
+  ok(/config\.headers\[RESUME_CLIENT_HEADER\] = RESUME_CLIENT/.test(fs.readFileSync(path.join(H.SRC, "api/api.js"), "utf8")) && /RESUME_CLIENT = "coach-v3, coach-v4, /.test(fs.readFileSync(path.join(H.SRC, "api/resumeClient.js"), "utf8")), "every /resume call says coach-v4 (no AI hiring verdicts for this app)");
 
   console.log("── AssistBullets");
   const { default: AssistBullets } = load(path.join(H.SRC, "screens/Resume/v4/AssistBullets.js"));
@@ -87,7 +87,7 @@ global.__DEV__ = false;
   notes().props.onChangeText("ran the instagram, more people came"); await H.tick(2); m.rerender();
   await press("assist-improve", 20);
   const call = apiCalls.find((c) => /assist\/bullets/.test(c.url));
-  ok(call && call.body.section === "activities" && call.body.role === "Marketing intern" && /instagram/.test(call.body.notes) && call.headers["X-Resume-Client"] === "coach-v3, coach-v4, coach-sort", "the notes, section and role go to /assist/bullets", JSON.stringify(call));
+  ok(call && call.body.section === "activities" && call.body.role === "Marketing intern" && /instagram/.test(call.body.notes) && call.headers["X-Resume-Client"] === "coach-v3, coach-v4, coach-sort, coach-chat-v2", "the notes, section and role go to /assist/bullets", JSON.stringify(call));
   ok([0, 1, 2].every((i) => H.find(m.tree, (n) => n.props?.testID === `assist-option-${i}`)) && H.find(m.tree, (n) => n.props?.testID === "assist-placeholder-note"), "3 options, and the [X] note (a number only the student knows)");
   await press("assist-use-1");
   ok(usedLines.join() === "Planned 4 events with a team of 6" && /added/.test(H.textOf(H.find(m.tree, (n) => n.props?.testID === "assist-use-1"))), "use this: the line is added once");

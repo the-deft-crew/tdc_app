@@ -8,6 +8,9 @@
 // else ever writes it except, through the ref, exactly what the screen did before: clear() on send, restore() after a
 // failed send (only into an empty box), set() for "edit" on a card. A server reply or an autosave can't touch it.
 // Urdu / Sindhi text (mostly Arabic-script letters) aligns right, right to left; English stays left.
+// Batch 3 (coachChatV2 on): no language chip or menu; the mic sends no language (the server detects it). The heard
+// words go in the box to edit; when the server wasn't sure, a small "check this" line shows until the box is edited
+// or sent. Flag off: the chip, the menu and the language sent, as before.
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,7 +18,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import LoadingRing from "../../../ui/LoadingRing";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
 import { VOICE_LANGS, loadVoiceLang, saveVoiceLang, isRtlText } from "../../../resume/voiceLang";
-import VoiceButton, { RecordingStrip, openSettings } from "./VoiceButton";
+import VoiceButton, { RecordingStrip, openSettings, MSG as VOICE_MSG } from "./VoiceButton";
+import useFlag from "../../../hooks/useFlag";
+import { COACH_V2_FLAG } from "../../../resume/coach";
 
 export const MAX_LEN = 1500;
 const LINE = 21;
@@ -36,6 +41,8 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
   const [lang, setLang] = useState("en");
   const [menu, setMenu] = useState(false);
   const [voice, setVoice] = useState(null); // VoiceButton's status
+  const auto = useFlag(COACH_V2_FLAG) === true; // one mic, no picker
+  const [unsure, setUnsure] = useState(false); // the server wasn't sure of the words: "check this"
   const textRef = useRef("");
   textRef.current = text;
   const voicedRef = useRef(false); // feat/coach-agent: the box holds words from the mic (sent marked as spoken)
@@ -43,22 +50,24 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
   cbs.current = { onSend, onTyping };
   const insets = useInsets();
 
-  useEffect(() => { let live = true; loadVoiceLang().then((l) => { if (live) setLang(l); }); return () => { live = false; }; }, []);
+  useEffect(() => { if (auto) return undefined; let live = true; loadVoiceLang().then((l) => { if (live) setLang(l); }); return () => { live = false; }; }, [auto]);
 
   const change = useCallback((t) => {
     if (t && !textRef.current) cbs.current.onTyping?.();
     textRef.current = t;
     setText(t);
+    setUnsure(false);
   }, []);
   useImperativeHandle(ref, () => ({
     get: () => textRef.current,
-    clear: () => { textRef.current = ""; voicedRef.current = false; setText(""); },
+    clear: () => { textRef.current = ""; voicedRef.current = false; setText(""); setUnsure(false); },
     restore: (submitted) => setText((draft) => { const v = draft || String(submitted || "").slice(0, MAX_LEN); textRef.current = v; return v; }),
     set: (v) => { const t = String(v || "").slice(0, MAX_LEN); textRef.current = t; voicedRef.current = false; setText(t); },
     voiced: () => voicedRef.current,
   }), []);
-  const addVoice = useCallback((words) => {
+  const addVoice = useCallback((words, meta) => {
     voicedRef.current = true;
+    setUnsure(!!(meta && meta.confident === false));
     setText((draft) => { const v = joinVoice(draft, words); textRef.current = v; return v; });
     cbs.current.onTyping?.();
   }, []);
@@ -72,7 +81,7 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
   const near = text.length >= MAX_LEN - 200;
   return (
     <View style={{ paddingBottom: focused ? 0 : insets.bottom || 0 }} testID="coach-input-bar">
-      {speakOn && menu && (
+      {speakOn && !auto && menu && (
         <View style={s.menu} accessibilityRole="radiogroup" accessibilityLabel="voice language" testID="coach-voice-langs">
           {VOICE_LANGS.map((l) => (
             <Pressable key={l.code} onPress={() => pick(l.code)} style={[s.langOption, l.code === lang && s.langOn]}
@@ -110,13 +119,13 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
               accessibilityLabel="your answer"
               testID="coach-answer-input"
             />
-            {speakOn && (
+            {speakOn && !auto && (
               <Pressable onPress={() => setMenu((m) => !m)} disabled={recording || working} hitSlop={8} style={({ pressed }) => [s.chip, pressed && s.pressedChip]}
                 accessibilityRole="button" accessibilityLabel={`voice language: ${chip.code === "en" ? "English" : chip.code === "ur" ? "Urdu" : "Sindhi"}. tap to change`} testID="coach-voice-lang">
                 <Text style={s.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{chip.code === "en" ? "EN" : chip.label}</Text>
               </Pressable>
             )}
-            {speakOn && <VoiceButton lang={lang} disabled={busy} onText={addVoice} onStatus={setVoice} />}
+            {speakOn && (auto ? <VoiceButton auto disabled={busy} onText={addVoice} onStatus={setVoice} /> : <VoiceButton lang={lang} disabled={busy} onText={addVoice} onStatus={setVoice} />)}
           </View>
         </View>
         <Pressable
@@ -141,6 +150,9 @@ function ChatInputBar({ busy = false, speakOn = false, placeholder, onSend, onFo
             </Pressable>
           )}
         </View>
+      )}
+      {auto && unsure && !empty && !(voice && voice.msg) && !recording && !working && (
+        <Text style={[s.msg, s.check]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE} testID="coach-voice-check">{VOICE_MSG.check}</Text>
       )}
       {near && <Text style={s.count} maxFontSizeMultiplier={MAX_FONT_SCALE}>{text.length}/{MAX_LEN}</Text>}
     </View>
@@ -173,6 +185,7 @@ const s = StyleSheet.create({
   msgRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6, paddingHorizontal: 6 },
   msg: { flexShrink: 1, fontFamily: F.bodyMedium, fontSize: 12.5, color: T.textMuted },
   msgError: { color: T.danger },
+  check: { fontFamily: F.bodyBold, color: T.ink, marginTop: 6, paddingHorizontal: 6 },
   link: { fontFamily: F.bodyBold, fontSize: 12.5, color: T.ink, textDecorationLine: "underline" },
   count: { alignSelf: "flex-end", fontFamily: F.body, fontSize: 11.5, color: T.textMuted, marginTop: 4, marginEnd: 60 },
 });

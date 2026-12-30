@@ -5,10 +5,20 @@
 // "add" and never dropped silently: the student picks "replace <weakest>" or "keep <weakest>".
 //   items: the message's chips that are still pending ({ id, label, evidence, suggestion })
 //   off: Set of ids without the ✓;  onToggle(id);  onAdd({ accept, reject });  onReplace(item);  onKeepOld(item)
+//   lang: the coach message's reply_language (en / roman_ur / ur / sd): the cap box speaks it, casually
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
+
+// the cap box in the student's language (casual, peer style; skill names stay as they are)
+const CAP_TEXT = {
+  en: (n, add, old) => ({ text: `A CV looks best with ${n} skills. Swap ${old} for ${add}?`, swap: `swap ${old}`, keep: `keep ${old}` }),
+  roman_ur: (n, add, old) => ({ text: `CV mein ${n} skills hi achi lagti hain. ${add} ke liye ${old} hata dein?`, swap: `${old} hatao`, keep: `${old} rehne do` }),
+  ur: (n, add, old) => ({ text: `سی وی میں ${n} اسکلز ہی اچھی لگتی ہیں۔ ${add} کے لیے ${old} ہٹا دیں؟`, swap: `${old} ہٹا دو`, keep: `${old} رہنے دو` }),
+  sd: (n, add, old) => ({ text: `سي وي ۾ ${n} اسڪلز ئي سٺيون لڳن ٿيون. ${add} لاءِ ${old} هٽائي ڇڏيون؟`, swap: `${old} هٽايو`, keep: `${old} رهڻ ڏيو` }),
+};
+export const capText = (lang, n, add, old) => (CAP_TEXT[lang] || CAP_TEXT.en)(n || 15, add, old);
 
 export const capOf = (it) => (it && it.suggestion && it.suggestion.action === "replace_weakest" ? it.suggestion : null);
 
@@ -17,7 +27,7 @@ export function addPlan(items, off) {
   return { accept: normal.filter((it) => !off.has(it.id)).map((it) => it.id), reject: normal.filter((it) => off.has(it.id)).map((it) => it.id) };
 }
 
-export default function V2Chips({ items = [], off = new Set(), busy = false, onToggle, onAdd, onReplace, onKeepOld }) {
+export default function V2Chips({ items = [], off = new Set(), busy = false, lang = "en", onToggle, onAdd, onReplace, onKeepOld }) {
   if (!items.length) return null;
   const plan = addPlan(items, off);
   const capped = items.filter(capOf);
@@ -45,16 +55,17 @@ export default function V2Chips({ items = [], off = new Set(), busy = false, onT
       </View>
       {capped.map((it) => {
         const c = capOf(it);
+        const t = capText(lang, c.max, it.label, c.remove);
         return (
           <View key={it.id} style={s.cap} testID={`v2-cap-${it.id}`}>
-            <Text style={s.capText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`${c.max || 15} skills is the most a CV shows. swap one for ${it.label}?`}</Text>
+            <Text style={s.capText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{t.text}</Text>
             <View style={s.row}>
               <Pressable onPress={() => onReplace?.(it)} disabled={busy} style={({ pressed }) => [s.chip, s.on, pressed && s.pressed]} accessibilityRole="button" accessibilityLabel={`replace ${c.remove} with ${it.label}`} testID={`v2-replace-${it.id}`}>
                 <Ionicons name="swap-horizontal" size={14} color={T.ink} />
-                <Text style={s.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`replace ${c.remove}`}</Text>
+                <Text style={s.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{t.swap}</Text>
               </Pressable>
               <Pressable onPress={() => onKeepOld?.(it)} disabled={busy} style={({ pressed }) => [s.chip, s.offChip, pressed && s.pressed]} accessibilityRole="button" accessibilityLabel={`keep ${c.remove}, leave out ${it.label}`} testID={`v2-keep-${it.id}`}>
-                <Text style={s.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{`keep ${c.remove}`}</Text>
+                <Text style={s.chipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{t.keep}</Text>
               </Pressable>
             </View>
           </View>

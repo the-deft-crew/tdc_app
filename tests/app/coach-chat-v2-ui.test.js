@@ -82,6 +82,7 @@ const savedReply = (saved, turn, left, resume = RESUME) => ({ messages: [{ from:
   const offBubble = H.findAll(m.tree, (n) => n.props?.testID === "agent-tdc").pop();
   ok(flat(offBubble.props.style).maxWidth === "85%", "the coach bubble as before (85%)");
   ok(!confirms().length, "no confirm call");
+  ok(["what's missing?", "improve my bullets", "suggest skills", "write my summary", "fit on one page"].every((c) => byId(m.tree, `coach-chip-reply-${c}`)), "the 5 old quick chips are there");
   m.unmount();
 
   console.log("── flag on: short bubbles, ✓ chips, add");
@@ -89,6 +90,7 @@ const savedReply = (saved, turn, left, resume = RESUME) => ({ messages: [{ from:
   ({ m, E } = await open({ flags: { coachAgent: true, coachChatV2: true } }));
   await sendText(m, "class mein presentation mai hi deti hoon");
   const bubble = H.findAll(m.tree, (n) => n.props?.testID === "agent-tdc").pop();
+  ok(!["what's missing?", "improve my bullets", "suggest skills", "write my summary", "fit on one page"].some((c) => byId(m.tree, `coach-chip-reply-${c}`)), "the old quick chips (\"what's missing?\" …) are hidden");
   ok(flat(bubble.props.style).maxWidth === "78%" && /To yehi likho na/.test(H.textOf(bubble)), "the coach's message as a short bubble");
   const c1 = byId(m.tree, "v2-chip-i1"); const c2 = byId(m.tree, "v2-chip-i2");
   ok(c1 && c2 && c1.props.accessibilityState.checked === true && c2.props.accessibilityState.checked === true && !!H.find(c1, (n) => n.type === "Icon" && n.props.name === "checkmark"), "two yellow chips, each with ✓ (kept)");
@@ -166,7 +168,7 @@ const savedReply = (saved, turn, left, resume = RESUME) => ({ messages: [{ from:
   await typeIn(m, "");
   await sendText(m, "sbko kaam baant ke diya");
   const cap = byId(m.tree, "v2-cap-i9");
-  ok(cap && /15 skills is the most a CV shows/.test(H.textOf(cap)) && byId(cap, "v2-replace-i9") && byId(cap, "v2-keep-i9") && /replace Empathy/.test(H.textOf(cap)) && /keep Empathy/.test(H.textOf(cap)), "the choice: \"replace Empathy\" or \"keep Empathy\"");
+  ok(cap && /CV mein 15 skills hi achi lagti hain\. Delegation ke liye Empathy hata dein\?/.test(H.textOf(cap)) && /Empathy hatao/.test(H.textOf(byId(cap, "v2-replace-i9"))) && /Empathy rehne do/.test(H.textOf(byId(cap, "v2-keep-i9"))), "in the student's Roman Urdu: \"CV mein 15 skills hi achi lagti hain. Delegation ke liye Empathy hata dein?\", \"Empathy hatao\" / \"Empathy rehne do\"", H.textOf(cap));
   const lastChips = H.findAll(m.tree, (n) => n.props?.testID === "v2-chips").pop();
   ok(!byId(m.tree, "v2-chip-i9") && !byId(lastChips, "v2-add"), "the capped chip is not a ✓ chip and there is no \"add\" for it (it can't be saved without the choice)");
   await press(m, byId(m.tree, "v2-replace-i9"));
@@ -180,6 +182,11 @@ const savedReply = (saved, turn, left, resume = RESUME) => ({ messages: [{ from:
   console.log("── helpers and JS only");
   const VC = E.load(path.join(H.SRC, "screens/Resume/agent/V2Chips.js"));
   ok(JSON.stringify(VC.addPlan([CHIPS[0], CHIPS[1], CAP], new Set(["i2"]))) === JSON.stringify({ accept: ["i1"], reject: ["i2"] }), "addPlan: kept → accept, left out → reject, the capped one in neither");
+  const T4 = ["en", "roman_ur", "ur", "sd"].map((l) => VC.capText(l, 15, "Delegation", "Empathy"));
+  ok(T4[0].text === "A CV looks best with 15 skills. Swap Empathy for Delegation?" && T4[0].swap === "swap Empathy" && T4[0].keep === "keep Empathy", "English: \"A CV looks best with 15 skills. Swap Empathy for Delegation?\"", JSON.stringify(T4[0]));
+  ok(/اسکلز ہی اچھی لگتی ہیں/.test(T4[2].text) && /ہٹا دو/.test(T4[2].swap) && /ڪ|ڻ|ٿ/.test(T4[3].text) && /هٽايو/.test(T4[3].swap), "Urdu and Sindhi (Sindhi letters) too, buttons included");
+  ok(T4.every((t) => [t.text, t.swap, t.keep].every((x) => x.includes("Empathy")) && t.text.includes("Delegation") && !/\baap\b|آپ|توهان/.test(t.text + t.swap + t.keep)), "each names both skills; casual (no aap / آپ / توهان)");
+  ok(VC.capText("xx", 15, "A", "B").text === VC.capText("en", 15, "A", "B").text, "an unknown language → English");
   const SC = E.load(path.join(H.SRC, "screens/Resume/agent/SavedCard.js"));
   const cc = SC.cardOf({ personalInfo: {}, education: [] }, [CHIPS[0], CHIPS[1]]);
   ok(cc.name === "your resume" && cc.course === "" && cc.added[0] === "2 skills added", "the card with no name or course: \"your resume\", \"2 skills added\"");

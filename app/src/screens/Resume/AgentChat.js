@@ -15,7 +15,7 @@
 // "add" (POST /agent/:id/confirm { accept, reject }); a project / experience as a card with Add / Edit / Skip; at the
 // 15-skill cap "replace <weakest>" or "keep <weakest>" (never dropped silently). After a save: a small resume card
 // (name, course, section, "N skills added") with Undo. A save the resume standard refuses (422): one line in the
-// student's language, the chips and the box untouched.
+// student's language, the chips and the box untouched. The old quick chips ("what's missing?" …) are not shown.
 //   params: { resumeId }
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, Modal, TextInput, Pressable } from "react-native";
@@ -187,7 +187,7 @@ export default function AgentChat() {
                 </View>
                 {v2 && m.from !== "me" ? (
                   <>
-                    <V2Chips items={chipsOf(m)} off={off} busy={busy} onToggle={toggle} onAdd={(plan) => confirm(plan)}
+                    <V2Chips items={chipsOf(m)} off={off} busy={busy} lang={m.reply_language || lastLang()} onToggle={toggle} onAdd={(plan) => confirm(plan)}
                       onReplace={(it) => confirm({ accept: [it.id], replace: { [it.id]: capOf(it).remove } })} onKeepOld={(it) => confirm({ reject: [it.id] })} />
                     {cardsOf(m).map((it) => (
                       <SuggestionCard key={it.id} item={it} busy={busy} onAdd={(x) => confirm({ accept: [x.id] })} onEdit={editCard} onSkip={(x) => confirm({ reject: [x.id] })} />
@@ -228,7 +228,7 @@ export default function AgentChat() {
               </Pressable>
             ) : null}
           </ScrollView>
-          <QuickReplies chips={AGENT_CHIPS} onPick={(c) => send(c)} disabled={busy} />
+          {v2 ? null : <QuickReplies chips={AGENT_CHIPS} onPick={(c) => send(c)} disabled={busy} />}
           <View style={s.composer}>
             <ChatInputBar ref={bar} busy={busy} speakOn={speakOn} placeholder={speakOn ? "tell me anything, type or speak…" : "tell me anything about your resume…"} onSend={() => send()} />
           </View>

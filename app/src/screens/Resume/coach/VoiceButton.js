@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import LoadingRing from "../../../ui/LoadingRing";
 import { color as T, font as F, MAX_FONT_SCALE } from "../../../theme/tokens";
 import { transcribe, transcribeAuto } from "../../../resume/coach";
+import { slowDownText } from "../../../resume/slowDown";
 
 const av = () => require("expo-av").Audio;
 const fsLegacy = () => require("expo-file-system/legacy");
@@ -31,11 +32,11 @@ const quietMode = () => av().setAudioModeAsync({ allowsRecordingIOS: false, play
 const levelOf = (db) => (typeof db === "number" ? Math.max(0, Math.min(1, (db + 60) / 60)) : 0);
 const deleteFile = (uri) => { if (uri) fsLegacy().deleteAsync(uri, { idempotent: true }).catch(() => {}); };
 
-/** what went wrong, as the line under the bar (the server's own words for the daily voice cap) */
-export function voiceError(e) {
+/** what went wrong, as the line under the bar (feat/coach-limits: a 429 → the friendly "wait a moment" line in lang) */
+export function voiceError(e, lang) {
   const status = e?.response?.status;
-  const body = e?.response?.data || {};
-  if (status === 429 && body.code === "VOICE_DAILY_LIMIT" && body.message) return body.message;
+  const slow = slowDownText(e, lang);
+  if (slow) return slow;
   if (status === 413) return MSG.tooLong;
   return MSG.failed;
 }
@@ -142,7 +143,7 @@ export default function VoiceButton({ lang, auto = false, onText, onStatus, disa
         if (auto) setMsg({ text: MSG.autoStop, note: true });
       } else setMsg({ text: MSG.empty });
     } catch (e) {
-      if (mounted.current) setMsg({ text: voiceError(e) });
+      if (mounted.current) setMsg({ text: voiceError(e, lang) });
     } finally {
       deleteFile(uri || r.getURI());
       await quietMode();

@@ -15,6 +15,7 @@ import { color as T, font as F, MAX_FONT_SCALE as M } from '../../theme/tokens';
 import { getFeedback } from '../../resume/finishApi';
 import { KEY_TO_ID } from '../../resume/resumeV2';
 import { funnel } from '../../analytics/funnel';
+import { slowDownText } from "../../resume/slowDown";
 
 const SECTIONS = [
   ['strong', 'What works', 'checkmark-circle-outline', T.success, T.successBg],
@@ -33,8 +34,7 @@ export default function ResumeFeedback() {
       const data = await getFeedback(resumeId);
       setState({ loading: false, data, error: '' });
     } catch (e) {
-      const status = e?.response?.status;
-      setState({ loading: false, data: null, error: status === 429 ? 'you\'ve asked for a lot of help this hour. try again a little later.' : 'feedback didn\'t load. check your connection and try again.' });
+      setState({ loading: false, data: null, error: slowDownText(e) || 'feedback didn\'t load. check your connection and try again.' });
     }
   }, [resumeId]);
   useEffect(() => { funnel('resume_feedback_opened', { refId: String(resumeId || '') }); load(); }, [load, resumeId]);

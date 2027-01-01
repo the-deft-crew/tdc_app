@@ -100,12 +100,12 @@ export default function AgentChat() {
   }, [resumeId, retry]);
   useEffect(() => { const t = setTimeout(() => scroll.current?.scrollToEnd?.({ animated: true }), 60); return () => clearTimeout(t); }, [messages.length, buttons.length]);
 
-  const lastLang = () => ([...messages].reverse().find((m) => m.from === "tdc" && m.reply_language) || {}).reply_language || "en";
+  const lastLang = (fallback = "en") => ([...messages].reverse().find((m) => m.from === "tdc" && m.reply_language) || {}).reply_language || fallback;
   const run = async (fn, { restore } = {}) => {
     if (busy) return;
     setBusy(true); setErr("");
     try { take(await fn()); setFallback(false); } catch (e) {
-      const x = agentError(e, lastLang());
+      const x = agentError(e, lastLang(null)); // no reply yet → the language the server heard (a 429 SLOW_DOWN carries it)
       setErr(x.text);
       if (x.fallback) setFallback(true);
       if (restore && x.keep) bar.current?.restore(restore);

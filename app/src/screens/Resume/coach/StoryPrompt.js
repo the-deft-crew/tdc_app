@@ -18,6 +18,7 @@ import useFlag from "../../../hooks/useFlag";
 import SuggestionList from "./SuggestionList";
 import HoldToTalk from "./HoldToTalk";
 import { MicWithStatus } from "./VoiceButton";
+import { slowDownText } from "../../../resume/slowDown";
 
 export default function StoryPrompt({ section = "activities", role, organisation, current, onKeep, onTools, onTyped, onTap, speak = false }) {
   const project = section === "projects";
@@ -42,7 +43,7 @@ export default function StoryPrompt({ section = "activities", role, organisation
       const r = await coachCall("bullets", { section, role, organisation, current: !!current, did: [...did, ...other.split(",").map((x) => x.trim()).filter(Boolean), ...(used.length ? [`used ${used.join(", ")}`] : [])], size, proud });
       setOut(r);
     } catch (e) {
-      setErr(e?.response?.status === 429 ? "that's a lot of requests. try again in a few minutes." : "the coach couldn't help right now. you can still write the lines yourself.");
+      setErr(slowDownText(e) || "the coach couldn't help right now. you can still write the lines yourself.");
     } finally { setBusy(false); }
   };
   const ready = did.length > 0 || !!other.trim() || !!proud.trim();

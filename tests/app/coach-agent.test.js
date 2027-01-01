@@ -21,7 +21,7 @@ const api = {
   post: async (url, body) => {
     if (/\/resume\/ai\/transcribe$/.test(url)) return { data: { data: { text: "I made a dashboard at tdc", lang: "en" } } };
     S.posts.push({ url, body: JSON.parse(JSON.stringify(body || {})) });
-    if (S.fail) { const f = S.fail; S.fail = f.again ? f : null; const e = new Error("fail"); e.response = { status: f.status, data: { success: false, code: f.code, message: f.message, fallback: f.fallback } }; throw e; }
+    if (S.fail) { const f = S.fail; S.fail = f.again ? f : null; const e = new Error("fail"); e.response = { status: f.status, data: { success: false, code: f.code, message: f.message, fallback: f.fallback, lang: f.lang } }; throw e; }
     const r = S.reply ? S.reply(url, body) : null;
     return { data: { data: r } };
   },
@@ -137,9 +137,14 @@ async function open(o) { const E = mountEnv(o); const m = E.mount(E.el()); await
   ok(JSON.stringify(agentPosts().slice(-1)[0].body) === JSON.stringify({ choice: { id: "c9", value: "no" } }) && /nothing was deleted/.test(H.textOf(m.tree)), "no, keep → { choice: no }");
 
   console.log("── the cap and the AI down");
+  // feat/coach-limits: students have no daily cap; the hidden guard answers 429 SLOW_DOWN → the friendly line
+  S.fail = { status: 429, code: "SLOW_DOWN", message: "x", lang: "roman_ur" };
+  await sendText(m, "add Docker");
+  { const t = H.textOf(byId(m.tree, "agent-error")); ok(/thora ruk ke try karein/.test(t) && !/today|tomorrow|limit|daily/i.test(t) && box(m).props.value === "add Docker", "SLOW_DOWN: the friendly line in the student's language, the text back in the box", t); }
+  box(m).props.onChangeText(""); await H.tick(2); m.rerender();
   S.fail = { status: 429, code: "AGENT_DAILY_LIMIT", message: "you've used today's coach turns. you can still edit in the builder, and the coach is back tomorrow." };
   await sendText(m, "add Docker");
-  ok(/today's coach turns/.test(H.textOf(byId(m.tree, "agent-error"))) && box(m).props.value === "add Docker", "the daily cap: the message, the text back in the box");
+  ok(/today's coach turns/.test(H.textOf(byId(m.tree, "agent-error"))) && box(m).props.value === "add Docker", "an admin's old daily cap: the server's own sentence (the app has none), the text back in the box");
   box(m).props.onChangeText(""); await H.tick(2); m.rerender();
   S.fail = { status: 503, code: "AI_UNAVAILABLE", message: "busy", fallback: false };
   await sendText(m, "add Docker");

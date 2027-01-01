@@ -21,11 +21,12 @@ import { writeCoverLetter, writeLinkedin } from '../../resume/finishApi';
 import { coverLetterHtmlWithFonts } from '../../services/templates/print';
 import { copyToClipboard } from '../../utils/clipboard';
 import { funnel } from '../../analytics/funnel';
+import { slowDownText } from "../../resume/slowDown";
 
 const errorText = (e) => {
   const status = e?.response?.status;
   const msg = e?.response?.data?.message;
-  if (status === 429) return "you've asked for a lot of help this hour. try again a little later.";
+  if (status === 429) return slowDownText(e);
   if (status === 400 && typeof msg === 'string') return msg;
   return "that didn't work. check your connection and try again.";
 };

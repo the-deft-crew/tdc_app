@@ -23,8 +23,8 @@ export const autofixPreview = async (resumeId) => data(await client().post("/res
 export async function translateText(text) {
   return data(await client().post("/resume/ai/translate", { text: String(text || "").slice(0, 1500) }, { timeout: 25000 }))?.text || "";
 }
-// fix/coach-input: lang (en / ur / sd) tells the server which language and script to write; it has its own daily cap
-// (VOICE_DAILY_LIMIT, apart from the AI writing limit)
+// fix/coach-input: lang (en / ur / sd) tells the server which language and script to write; its own daily cap
+// (admins only; students: the hidden guard, a 429 → resume/slowDown.js)
 export async function transcribe(uri, seconds, lang) {
   const form = new FormData();
   form.append("seconds", String(Math.round(seconds || 0)));

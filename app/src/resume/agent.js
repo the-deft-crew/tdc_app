@@ -10,6 +10,7 @@
 // coach chat v2 (Batch 4, flag coachChatV2): suggestions wait for the student's tap
 //   agentConfirm(resumeId, { accept, reject, replace }) → the tapped items saved, the rest removed; replace = "replace
 //                                               weakest" at the 15-skill cap ({ itemId: skill to take off })
+import { slowDownText } from "./slowDown";
 const client = () => { const m = require("../api/api"); return m.default || m; };
 const data = (r) => r?.data?.data ?? null;
 const base = (id) => `/resume/ai/agent/${id}`;
@@ -35,16 +36,16 @@ export const STANDARD_LINE = Object.freeze({
 export const AGENT_CHIPS = Object.freeze(["what's missing?", "improve my bullets", "suggest skills", "write my summary", "fit on one page"]);
 
 export function agentError(e, lang) {
+  const slow = slowDownText(e, lang); // feat/coach-limits: any 429 → the friendly "wait a moment" line, the text kept
+  if (slow) return { text: slow, keep: true, slowDown: true };
   const code = e?.response?.data?.code;
   if (code === "RESUME_STANDARD") return { text: STANDARD_LINE[lang] || STANDARD_LINE.en, keep: true, standard: true, suggestion: e?.response?.data?.suggestion || null };
   if (code === "NOTHING_PENDING") return { text: e?.response?.data?.message || "those suggestions are gone. send a new message.", gone: true };
   const status = e?.response?.status;
   const msg = e?.response?.data?.message;
-  if (code === "AGENT_DAILY_LIMIT") return { text: msg || "you've used today's coach turns. you can still edit in the builder.", keep: true, limit: true };
   if (code === "NOT_ENGLISH") return { text: "please write this part in English or try again.", keep: true };
   if (code === "CHANGED") return { text: msg || "this was changed after. undo anyway?", changed: true };
   if (code === "CHOICE_GONE") return { text: "that question has already been answered." };
-  if (status === 429) return { text: "too many messages at once. wait a minute and carry on.", keep: true };
   if (code === "AI_UNAVAILABLE" || status === 503) return { text: "the coach couldn't answer right now. your message is still in the box, try again.", keep: true, fallback: e?.response?.data?.fallback === true };
   return { text: "that didn't go through. check your connection and send it again.", keep: true };
 }

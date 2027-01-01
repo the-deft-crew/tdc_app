@@ -1,9 +1,11 @@
 // app/src/update/UpdateGate.js
 // feat/app-update-screen: mounted once in App.js, renders nothing unless this build is too old.
 //   below the minimum version     → a full screen: "update required", button "update now" (can't be closed)
-//   below the recommended version → a banner at the top: "update" / "later" ("later" holds until a newer
-//                                   recommended version is set)
-// The rules: ./versionPolicy.js. The versions: the server (GET /api/app/version-policy), checked when the app opens
+//   below the recommended version → a banner at the top: "update" / "later" (feat/app-version-v2: "later" hides it
+//                                   for 24 hours; a newer recommended version shows it again at once)
+//   both: an English line, then a short Roman Urdu line (the admin's, else the built-in ones)
+// The rules: ./versionPolicy.js. The versions: the server (GET /api/app/version-policy?platform=android|ios, this
+// store's own versions; switched off there: nothing), checked when the app opens
 // and when it comes back to the front (at most every 30 minutes). No answer, or a broken one: nothing is shown.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -12,7 +14,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { color as T, font as F, MAX_FONT_SCALE } from "../theme/tokens";
 import { API_BASE } from "../config/server";
 import { APP_VERSION } from "../utils/appVersion";
-import { decide, dismissKey } from "./versionPolicy";
+import { decide, dismissKey, laterActive, linesFor } from "./versionPolicy";
 import { openStore } from "./openStore";
 
 const CHECK_EVERY_MS = 30 * 60 * 1000;
@@ -25,9 +27,10 @@ function installedVersion() {
   return APP_VERSION || "";
 }
 
-export async function fetchPolicy(fetchImpl = fetch) {
+export async function fetchPolicy(fetchImpl = fetch, platform = Platform.OS) {
   try {
-    const res = await fetchImpl(`${API_BASE}/app/version-policy`, { headers: { Accept: "application/json" } });
+    const p = platform === "ios" || platform === "android" ? `?platform=${platform}` : "";
+    const res = await fetchImpl(`${API_BASE}/app/version-policy${p}`, { headers: { Accept: "application/json" } });
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -38,7 +41,7 @@ export async function fetchPolicy(fetchImpl = fetch) {
 export default function UpdateGate() {
   const insets = useSafeAreaInsets();
   const [result, setResult] = useState({ state: null, target: null, message: "" });
-  const [stores, setStores] = useState(undefined);
+  const [lines, setLines] = useState({ en: "", roman_ur: "" });
   const [later, setLater] = useState(false);
   const lastCheck = useRef(0);
 
@@ -49,10 +52,10 @@ export default function UpdateGate() {
     const policy = await fetchPolicy();
     if (!policy) return;
     const next = decide(installedVersion(), policy);
-    setStores(policy.stores);
+    setLines(linesFor(next.state, policy, next.target));
     if (next.state === "recommended") {
       const said = await AsyncStorage.getItem(dismissKey(next.target)).catch(() => null);
-      setLater(!!said);
+      setLater(laterActive(said));
     }
     setResult(next);
   }, []);
@@ -63,10 +66,10 @@ export default function UpdateGate() {
     return () => sub?.remove?.();
   }, [check]);
 
-  const update = () => openStore(stores);
+  const update = () => openStore(); // the store links are fixed in the app (versionPolicy.js), never from the server
   const notNow = async () => {
     setLater(true);
-    if (result.target) await AsyncStorage.setItem(dismissKey(result.target), "1").catch(() => {});
+    if (result.target) await AsyncStorage.setItem(dismissKey(result.target), String(Date.now())).catch(() => {}); // for 24 h
   };
 
   if (result.state === "required") {
@@ -75,15 +78,13 @@ export default function UpdateGate() {
         <View style={[s.full, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]} accessibilityLabel="update required">
           <View style={s.badge}><Text style={s.badgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>tdc</Text></View>
           <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityRole="header">time to update</Text>
-          <Text style={s.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            this version of tdc is too old to keep working. update to {result.target} to carry on, it takes a minute.
-          </Text>
-          {!!result.message && <Text style={s.note} maxFontSizeMultiplier={MAX_FONT_SCALE}>{result.message}</Text>}
+          <Text style={s.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>{lines.en}</Text>
+          {!!lines.roman_ur && <Text style={s.note} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLabel="roman urdu line">{lines.roman_ur}</Text>}
           <Pressable onPress={update} style={({ pressed }) => [s.primary, pressed && s.pressed]} accessibilityRole="button" accessibilityLabel="update now">
             <Text style={s.primaryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>update now</Text>
           </Pressable>
           <Text style={s.hint} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-            opens the {Platform.OS === "ios" ? "App Store" : "Play Store"}
+            opens the {Platform.OS === "ios" ? "App Store" : "Play Store"}{result.target ? ` · version ${result.target}` : ""}
           </Text>
         </View>
       </Modal>
@@ -96,9 +97,8 @@ export default function UpdateGate() {
         <View style={s.banner} accessibilityLabel="update available">
           <View style={{ flex: 1 }}>
             <Text style={s.bannerTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>a new tdc is out ({result.target})</Text>
-            <Text style={s.bannerBody} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-              {result.message || "update for the latest features and fixes."}
-            </Text>
+            <Text style={s.bannerBody} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>{lines.en}</Text>
+            {!!lines.roman_ur && <Text style={s.bannerRu} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLabel="roman urdu line">{lines.roman_ur}</Text>}
           </View>
           <Pressable onPress={notNow} hitSlop={8} accessibilityRole="button" accessibilityLabel="later" style={s.later}>
             <Text style={s.laterText} maxFontSizeMultiplier={MAX_FONT_SCALE}>later</Text>
@@ -133,6 +133,7 @@ const s = StyleSheet.create({
   },
   bannerTitle: { fontFamily: F.bodyBold, fontSize: 14, color: T.ink },
   bannerBody: { fontFamily: F.body, fontSize: 13, color: T.textMuted, marginTop: 2 },
+  bannerRu: { fontFamily: F.body, fontSize: 12, color: T.textFaint, marginTop: 2 },
   later: { paddingHorizontal: 8, paddingVertical: 6, marginLeft: 6 },
   laterText: { fontFamily: F.bodySemi, fontSize: 13, color: T.textMuted },
   small: { backgroundColor: T.yellow, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, marginLeft: 2 },

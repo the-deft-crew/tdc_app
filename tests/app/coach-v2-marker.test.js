@@ -90,7 +90,7 @@ global.__DEV__ = false;
   console.log("── 5. wiring (source)");
   const builder = H.read("app/src/screens/Resume/ResumeBuilder.js");
   const useAction = H.read("app/src/hooks/useAction.js");
-  ok(/standardNotice\(err, voiceLangRef\.current\)/.test(builder) && /err\.shown = true/.test(builder) && /<StandardNotice notice=\{refused\}/.test(builder), "the builder's one save path turns a refusal into the notice");
+  ok(/standardNotice\(err, voiceLangRef\.current\)/.test(builder) && /err\.shown = true/.test(builder) && /<StandardNotice notice=\{refused \|\| \(showStored \? storedNotice : null\)\}/.test(builder), "the builder's one save path turns a refusal into the notice");
   ok(/if \(err\?\.shown\) \{/.test(useAction) && /if \(!err\?\.shown\) Alert\.alert\('Not saved yet'/.test(builder), "…and no second, generic alert (useAction, moving between steps)");
   const files = ["app/src/api/resumeClient.js", "app/src/resume/standard.js", "app/src/screens/Resume/steps/StandardNotice.js"].map((f) => H.read(f)).join("\n");
   const imports = [...files.matchAll(/from "([^"]+)"/g)].map((x) => x[1]).filter((x) => !x.startsWith("."));

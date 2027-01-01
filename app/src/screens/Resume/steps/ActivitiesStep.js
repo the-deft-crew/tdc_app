@@ -27,7 +27,8 @@ const EMPTY = { organisation: "", role: "", startDate: "", endDate: "", current:
 // coach (P3b, flags resumeV2 + resumeCoach): { programme, speak, onTap, onTyped } → memory joggers on top, "answer,
 // don't write" for the entry being added (its lines fill the fields below), live checks under each line
 // coach v4: assist({ onUse, title }) renders "Improve with AI" under the lines (flag resumeCoachV4)
-export default function ActivitiesStep({ kind = "activities", resume, io, registerAdd, coach = null, assist = null, renderMove = null }) {
+// restore: { item, editing, at } a refused offline save of this section (fix/refused-offline-save): back in the form
+export default function ActivitiesStep({ kind = "activities", resume, io, registerAdd, coach = null, assist = null, renderMove = null, restore = null }) {
   const c = COPY[kind] || COPY.activities;
   const items = Array.isArray(resume?.[kind]) ? resume[kind] : [];
   const [form, setForm] = useState(EMPTY);
@@ -58,6 +59,11 @@ export default function ActivitiesStep({ kind = "activities", resume, io, regist
     setForm({ organisation: x.organisation || "", role: x.role || "", startDate: x.startDate || "", endDate: x.endDate || "", current: !!x.current, lines });
   };
   const remove = (x) => saveList(io, kind, removeKey(keyOf(x))).catch(() => setErr("not deleted. try again."));
+  useEffect(() => {
+    if (!restore?.item) return;
+    edit(restore.item);
+    if (!restore.editing) setEditing(null); // a new entry: added, not an edit
+  }, [restore?.at]);
 
   // the coach's lines fill the empty line fields first (the student can still edit them before adding)
   const fillLines = (kept) => setForm((f) => {

@@ -21,7 +21,7 @@ ok(!/console\.log\(/.test(chat), "no console logging in the chat");
 const strength = read("app/src/resume/strength.js");
 const calls = ["chatStart", "chatSay", "chatKeep", "chatNext"].map((n) => (strength.match(new RegExp(`export const ${n} = [^\\n]+`)) || [""])[0]);
 ok(calls.every((c) => /headers: V3_CLIENT_HEADERS/.test(c)), "every coach call (open, answer, keep, next) sends X-Resume-Client: coach-v3", calls.join(" | "));
-ok(/RESUME_CLIENT = "coach-v3, coach-v4, coach-sort"/.test(strength) && /V3_CLIENT_HEADERS = Object\.freeze\(\{ "X-Resume-Client": RESUME_CLIENT \}\)/.test(strength), "…the header value is coach-v3 (and coach-v4)");
+ok(/RESUME_CLIENT = "coach-v3, coach-v4, coach-sort, coach-chat-v2"/.test(require("fs").readFileSync(require("path").join(__dirname, "../../app/src/api/resumeClient.js"), "utf8")) && /import \{ RESUME_CLIENT \} from "\.\.\/api\/resumeClient"/.test(strength) && /V3_CLIENT_HEADERS = Object\.freeze\(\{ "X-Resume-Client": RESUME_CLIENT \}\)/.test(strength), "…the header value is coach-v3 (and coach-v4)");
 const server = read("app/src/config/server.js");
 ok(/process\.env\.EXPO_PUBLIC_API_URL \|\| "https:\/\/the-deft-crew-production\.up\.railway\.app"/.test(server), "the app talks to EXPO_PUBLIC_API_URL, else the live server");
 

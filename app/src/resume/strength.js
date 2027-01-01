@@ -18,6 +18,7 @@ import { resumeStrengthV2 } from "../utils/resumeRules";
 import { resumeStrengthV3, spellingText } from "../utils/resumeQualityV3";
 import { layoutKey } from "../utils/resumeRender";
 import useFlag from "../hooks/useFlag";
+import { RESUME_CLIENT } from "../api/resumeClient"; // feat/coach-v2-marker: one copy of the header value
 
 const client = () => { const m = require("../api/api"); return m.default || m; };
 const data = (r) => r?.data?.data ?? null;
@@ -84,7 +85,8 @@ export const profileFacts = async () => data(await client().get("/resume/profile
 // coach v3 round 2: this build can show the v3 chat (before / after cards, the V3 score), so it says so; the server uses
 // v3 only when resumeCoachV3 is also on for the student (older builds don't send it and stay on V2)
 // coach v4 (22 Dec): the app also says coach-v4 (the V4 score in the chat, no AI hiring verdicts anywhere)
-export const RESUME_CLIENT = "coach-v3, coach-v4, coach-sort"; // coach-sort: the app shows the "here's what i'll add" card and the move buttons
+// coach-sort: the app shows the "here's what i'll add" card and the move buttons; coach-chat-v2: the v2 coach (api/resumeClient.js)
+export { RESUME_CLIENT };
 export const V3_CLIENT_HEADERS = Object.freeze({ "X-Resume-Client": RESUME_CLIENT });
 // coach v4: AI writing help (flag resumeCoachV4): 3 bullet options, 2 summaries, skill chips
 export const assistBullets = async (body) => data(await client().post("/resume/ai/assist/bullets", body, { headers: V3_CLIENT_HEADERS, timeout: 20000 }));

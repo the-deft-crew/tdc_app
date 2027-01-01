@@ -166,7 +166,7 @@ global.__DEV__ = false;
   const read = (f) => fs.readFileSync(path.join(H.SRC, f), "utf8");
   ok(read("utils/sectionCheck.js") === fs.readFileSync(path.join(SERVER, "utils/sectionCheck.js"), "utf8"), "utils/sectionCheck.js is byte-identical to the server's");
   for (const f of ["resumeScoreV4.js", "roleKits.js", "skillTaxonomy.js"]) ok(read("utils/" + f) === fs.readFileSync(path.join(SERVER, "utils/" + f), "utf8"), `utils/${f} is byte-identical to the server's`);
-  ok(/['"]coach-v3, coach-v4, coach-sort['"]/.test(read("api/api.js")) && /['"]coach-v3, coach-v4, coach-sort['"]/.test(read("resume/strength.js")), "the app says coach-sort (it shows the confirm card)");
+  ok(/RESUME_CLIENT = "coach-v3, coach-v4, coach-sort, coach-chat-v2"/.test(read("api/resumeClient.js")) && /config\.headers\[RESUME_CLIENT_HEADER\] = RESUME_CLIENT/.test(read("api/api.js")) && /from "\.\.\/api\/resumeClient"/.test(read("resume/strength.js")), "the app says coach-sort (it shows the confirm card)");
   ok(/\/resume\/ai\/chat\/\$\{resumeId\}\/move/.test(read("resume/strength.js")) && /\/resume\/ai\/move\/\$\{resumeId\}/.test(read("resume/strength.js")), "the chat and builder move APIs");
   const chat = read("screens/Resume/ResumeCoachChat.js");
   ok(/<ChatErrorBoundary screen="chat"/.test(chat) && /<EntryCard/.test(chat), "the chat sits inside the boundary and its cards are EntryCards");

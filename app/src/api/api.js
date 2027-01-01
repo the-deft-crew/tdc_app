@@ -8,6 +8,7 @@ import { API_BASE, SERVER_ORIGIN } from "../config/server";
 import { TIMEOUT } from "../config/timeouts";
 import { installSuspensionGuard } from "../lib/suspension"; // feat/account-suspension
 import { installInvalidIdAsNotFound } from "./notFound"; // fix/app-polish
+import { RESUME_CLIENT, RESUME_CLIENT_HEADER, sendsResumeClient } from "./resumeClient"; // feat/coach-v2-marker
 const getBaseURL = () => {
   console.log('__DEV__ is:', __DEV__);
 
@@ -142,8 +143,9 @@ api.interceptors.request.use(
         }
       }
 
-      // coach v4: every resume call says which coach this app shows (no AI hiring verdicts for it)
-      if (/^\/?resume/.test(String(config.url || '')) && !config.headers['X-Resume-Client']) config.headers['X-Resume-Client'] = 'coach-v3, coach-v4, coach-sort';
+      // every resume call (and GET /app/flags/me) says which coach this app shows (api/resumeClient.js): coach v4 (no AI
+      // hiring verdicts), coach chat v2 (the agent and v2 only for an app that says so)
+      if (sendsResumeClient(config.url) && !config.headers[RESUME_CLIENT_HEADER]) config.headers[RESUME_CLIENT_HEADER] = RESUME_CLIENT;
       config.headers['Cache-Control'] = 'no-cache';
       config.headers['Pragma'] = 'no-cache';
 

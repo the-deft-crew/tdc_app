@@ -77,6 +77,9 @@ import { StepGuide } from './v4/StepGuide';
 import CompactProgress from './coach/CompactProgress'; // coach polish: x% complete, section dots, "n fixes"
 import { useFixRunner } from './coach/ProfessionalCard';
 import { findMatch, mergeInto, properCase, titleOf as entryTitle } from '../../utils/entryMatch';
+import { standardNotice } from '../../resume/standard'; // feat/coach-v2-marker: 422 RESUME_STANDARD → one friendly line
+import { loadVoiceLang } from '../../resume/voiceLang';
+import StandardNotice from './steps/StandardNotice';
 export { keyOf, indexOfKey }; // were defined here; tests and other screens import them from the builder
 const { width, height } = Dimensions.get('window');
 
@@ -142,7 +145,18 @@ const ResumeBuilderScreen = () => {
   } = useContext(ResumeContext);
   // P3-5: every save goes through here, so the builder can show "saved ✓" (resumeV2); nothing else changes
   const [savedAt, setSavedAt] = useState(0);
-  const updateResume = (...args) => Promise.resolve(updateResumeInContext(...args)).then((r) => { if (r) setSavedAt(Date.now()); return r; });
+  // feat/coach-v2-marker: a save the resume standard refused (422 RESUME_STANDARD) shows one line in the student's
+  // language with the refused line highlighted (StandardNotice); the form keeps what was typed (nothing is cleared on a
+  // failed save) and the error is marked shown, so no second, generic alert
+  const [refused, setRefused] = useState(null);
+  const activeStepRef = useRef(1);
+  const voiceLangRef = useRef('en');
+  useEffect(() => { loadVoiceLang().then((l) => { voiceLangRef.current = l || 'en'; }).catch(() => {}); }, []);
+  const updateResume = (...args) => Promise.resolve(updateResumeInContext(...args)).then((r) => { if (r) { setSavedAt(Date.now()); setRefused(null); } return r; }, (err) => {
+    const notice = standardNotice(err, voiceLangRef.current);
+    if (notice) { setRefused({ ...notice, step: activeStepRef.current }); if (err && typeof err === 'object') err.shown = true; }
+    throw err;
+  });
 
   const navigation = useNavigation();
   const route = useRoute();
@@ -174,6 +188,7 @@ const ResumeBuilderScreen = () => {
 
   // Step state: 1 to 7
   const [activeStep, setActiveStep] = useState(startStep >= 1 && startStep <= 7 ? startStep : 1);
+  activeStepRef.current = activeStep;
   // "edit" from the preview / the upload review opens the builder at that section
   useEffect(() => { if (startStep >= 1 && startStep <= 7) setActiveStep(startStep); }, [startStep]);
   // P3-1 (resumeV2): "upload my cv" on the start screen opens the builder's own upload once
@@ -748,7 +763,7 @@ const ResumeBuilderScreen = () => {
       await beforeSave?.();
       await saveCurrentStep();
     } catch (err) {
-      Alert.alert('Not saved yet', `${errorMessage(err)} Return to this section to try again.`);
+      if (!err?.shown) Alert.alert('Not saved yet', `${errorMessage(err)} Return to this section to try again.`);
     }
     Keyboard?.dismiss?.();
     setActiveStep(next);
@@ -1154,6 +1169,8 @@ const ResumeBuilderScreen = () => {
               ))}
             </View>
           )}
+
+          <StandardNotice notice={refused} onClose={() => setRefused(null)} onGoTo={refused && refused.step !== activeStep ? () => goToStep(refused.step) : undefined} />
 
           {/* Form Switcher — NEW ORDER */}
           {activeStep === 1 && renderStep1()}

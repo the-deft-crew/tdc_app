@@ -2,7 +2,8 @@
 // server: two buttons in a row both finish, double taps save once, quick adds keep every item,
 // delete asks and never hits the wrong item, a failed save never traps the student, nothing is
 // created until something is saved, the 2-resume limit links to the existing resumes, leaving
-// with unsaved changes asks first, saves send only the changed fields.
+// with unsaved changes asks first, saves send only the changed fields; a save the resume standard refused (422
+// RESUME_STANDARD) shows one line in the student's language with the refused line, and nothing typed is lost.
 //   node tests/app/resume-builder.test.js
 const path = require("path");
 const H = require("./harness");
@@ -21,7 +22,7 @@ global.__DEV__ = false;
   };
 
   // ── fake server ──
-  const server = { list: [], puts: [], creates: 0, failPut: false, gates: [], aiGate: null, suggestions: ["Docker", "Go"], count: null };
+  const server = { list: [], puts: [], creates: 0, failPut: false, reject: null, gates: [], aiGate: null, suggestions: ["Docker", "Go"], count: null };
   const clone = (x) => JSON.parse(JSON.stringify(x));
   let nextId = 1;
   const resumeApi = {
@@ -38,6 +39,9 @@ global.__DEV__ = false;
       const g = server.gates.shift();
       if (g) await g.promise;
       if (server.failPut) throw Object.assign(new Error("timeout of 20000ms exceeded"), { code: "ECONNABORTED", request: {} });
+      // feat/coach-v2-marker: the resume standard says no (as axios gives it: the sent body in config.data)
+      const no = server.reject && server.reject(changes);
+      if (no) throw Object.assign(new Error("Request failed with status code 422"), { config: { data: JSON.stringify(changes) }, response: { status: 422, data: { success: false, code: "RESUME_STANDARD", message: "part of this change doesn't meet the resume standard", ...no } } });
       const r = server.list.find((x) => x._id === id);
       for (const [k, v] of Object.entries(clone(changes))) {
         if (["personalInfo", "professionalSummary", "customStyles"].includes(k)) r[k] = { ...(r[k] || {}), ...v };
@@ -275,6 +279,75 @@ global.__DEV__ = false;
   press("you already have 2 resumes", "see my resumes");
   ok(nav.calls.some((c) => c[0] === "navigate" && c[1] === "ResumeDashboard"), "…with a link to the existing resumes");
   ok(server.creates === 0, "nothing created");
+  m.unmount();
+
+  console.log("── 422 RESUME_STANDARD: one friendly line, the refused line, nothing lost");
+  const notice = (mm) => H.find(mm.tree, (n) => n.props?.testID === "standard-notice");
+  const byTest = (mm, id) => H.find(mm.tree, (n) => n.props?.testID === id);
+  const generic = (from) => alerts.slice(from).filter((a) => /not saved|something went wrong|skill not added|Not saved yet/i.test(a.title));
+  server.list = [{ _id: "r1", personalInfo: { firstName: "Sana", lastName: "Khan", title: "Dev" }, professionalSummary: { summary: "old summary" }, education: [], workExperience: [], projects: [], certifications: [], skills: [{ _id: "k1", name: "JS" }], targetJobs: [] }];
+  server.count = null;
+  m = await open({ resumeId: "r1" });
+  await step(m, 3);
+  const workBefore = JSON.stringify(R().workExperience);
+  await type(m, "e.g. Google", "Shop Co");
+  await type(m, "e.g. Software Engineer", "Sales Intern");
+  const descBox = () => H.find(m.tree, (n) => n.type === "TextInput" && /Describe your key responsibilities/.test(n.props.placeholder || ""));
+  descBox().props.onChangeText("lol did stuff\nMade a sales report for 40 shops"); await H.tick(2);
+  server.reject = (ch) => (ch.workExperience ? { errors: [{ rule: "slang", field: "workExperience", index: 0, entryId: "srv1" }] } : null);
+  let a0 = alerts.length;
+  await tap(m, "add experience", 40); m.rerender();
+  ok(!!notice(m) && /this won't look professional on a CV/.test(H.textOf(notice(m))) && /not saved yet/.test(H.textOf(notice(m))), "the builder shows the coach chat's line (English student): \"this won't look professional on a CV…\"", H.textOf(notice(m) || {}));
+  ok(H.textOf(byTest(m, "standard-line")) === "“lol did stuff”", "…the refused line itself, highlighted", H.textOf(byTest(m, "standard-line") || {}));
+  ok(/what you typed is still here/.test(H.textOf(notice(m))) && generic(a0).length === 0, "…\"what you typed is still here\", and no second, generic popup", JSON.stringify(alerts.slice(a0)));
+  ok(input(m, "e.g. Google").props.value === "Shop Co" && input(m, "e.g. Software Engineer").props.value === "Sales Intern" && /lol did stuff/.test(descBox().props.value), "nothing lost: company, role and the description are all still in the form");
+  ok(JSON.stringify(R().workExperience) === workBefore, "…and nothing was saved");
+  ok(!byTest(m, "standard-goto"), "on the step it came from: no 'go to it'");
+
+  console.log("   Roman Urdu line → Roman Urdu");
+  descBox().props.onChangeText("mai ne dukaan pe kaam kiya aur bohat seekha"); await H.tick(2);
+  a0 = alerts.length;
+  await tap(m, "add experience", 40); m.rerender();
+  ok(/abhi save nahi hua/.test(H.textOf(notice(m))) && /ye CV mein professional nahi lagega, thora change karein\?/.test(H.textOf(notice(m))) && /jo likha tha woh yahin hai/.test(H.textOf(notice(m))), "the box speaks Roman Urdu, casually", H.textOf(notice(m) || {}));
+  ok(H.textOf(byTest(m, "standard-line")) === "“mai ne dukaan pe kaam kiya aur bohat seekha”" && generic(a0).length === 0, "…with that line highlighted, no other popup");
+
+  console.log("   continue with a refused line: moves on (never trapped), 'go to it' brings the form back");
+  a0 = alerts.length;
+  await tap(m, "Continue", 60); m.rerender();
+  ok(/4\/7/.test(H.textOf(m.tree)) && !!notice(m) && generic(a0).length === 0, "Continue: the next step opens, the box stays, no 'Not saved yet' popup", JSON.stringify(alerts.slice(a0)));
+  ok(!!byTest(m, "standard-goto") && /wahan chalein/.test(H.textOf(byTest(m, "standard-goto"))), "…with 'go to it' (in Roman Urdu)");
+  byTest(m, "standard-goto").props.onPress(); await H.tick(40); m.rerender();
+  ok(/3\/7/.test(H.textOf(m.tree)) && input(m, "e.g. Google").props.value === "Shop Co" && /bohat seekha/.test(descBox().props.value), "back on experience: everything typed is still there");
+
+  console.log("   fixed → saved, the box goes away");
+  server.reject = null;
+  descBox().props.onChangeText("Sold products to 40 shops in Karachi"); await H.tick(2);
+  await tap(m, "add experience", 40); m.rerender();
+  ok(R().workExperience.some((w) => w.company === "Shop Co" && /40 shops/.test(w.description)) && !notice(m) && input(m, "e.g. Google").props.value === "", "the fixed line saves; the box is gone; the form is cleared as usual");
+
+  console.log("   the 16th skill: the 15-skill line; the box keeps the skill");
+  await step(m, 7);
+  await type(m, "Add a skill, e.g. Excel", "Leadership");
+  server.reject = (ch) => (ch.skills ? { errors: [{ rule: "too_many_skills", field: "skills", detail: "16/15" }], suggestion: { action: "replace_weakest", remove: "JS", add: "Leadership", max: 15 } } : null);
+  a0 = alerts.length;
+  await tap(m, "add skill", 40); m.rerender();
+  ok(/a CV looks best with 15 skills/.test(H.textOf(notice(m))) && generic(a0).length === 0, "\"a CV looks best with 15 skills. take one off first?\"", H.textOf(notice(m) || {}));
+  ok(input(m, "Add a skill, e.g. Excel").props.value === "Leadership" && !R().skills.some((s) => s.name === "Leadership"), "…the typed skill stays in the box, not saved");
+  byTest(m, "standard-close").props.onPress(); await H.tick(5); m.rerender();
+  ok(!notice(m), "the box closes with ×");
+  server.reject = null;
+
+  console.log("   any other failure: the old messages (no box)");
+  server.failPut = false;
+
+  const realUpdate = resumeApi.updateResume;
+  resumeApi.updateResume = async () => { throw Object.assign(new Error("Request failed with status code 400"), { response: { status: 400, data: { message: "that resume can't be changed" } } }); };
+  a0 = alerts.length;
+  await type(m, "Add a skill, e.g. Excel", "Excel");
+  await tap(m, "add skill", 40); m.rerender();
+  ok(!notice(m) && alerts.slice(a0).some((a) => a.title === "skill not added" && /can't be changed/.test(a.text)), "a 400: the usual alert, no resume-standard box", JSON.stringify(alerts.slice(a0)));
+  resumeApi.updateResume = realUpdate;
+  server.reject = null;
   m.unmount();
 
   console.log("── source");

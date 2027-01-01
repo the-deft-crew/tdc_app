@@ -91,7 +91,7 @@ function setup({ params, resumes, flags, answer }) {
   console.log("── the chat calls say they are the new app; /quality too");
   await t.S.chatStart("r1", {}); await t.S.chatSay("r1", "hi"); await t.S.chatKeep("r1", { items: [] }); await t.S.chatNext("r1"); await t.S.fetchQuality("r1");
   const urls = t.api.calls.map((c) => `${c.method} ${c.url}`);
-  ok(t.api.calls.length === 5 && t.api.calls.every((c) => c.headers["X-Resume-Client"] === "coach-v3, coach-v4, coach-sort"), "chatStart, chatSay, chatKeep, chatNext and fetchQuality send X-Resume-Client: coach-v3", urls.join(" | "));
+  ok(t.api.calls.length === 5 && t.api.calls.every((c) => c.headers["X-Resume-Client"] === "coach-v3, coach-v4, coach-sort, coach-chat-v2"), "chatStart, chatSay, chatKeep, chatNext and fetchQuality send X-Resume-Client: coach-v3", urls.join(" | "));
   ok(urls[4] === "get /resume/ai/quality/r1", "fetchQuality: GET /resume/ai/quality/:id", urls[4]);
 
   console.log("── the gap check, flag off: V2 exactly as before");
@@ -115,7 +115,7 @@ function setup({ params, resumes, flags, answer }) {
   ok(!H.find(m.tree, (n) => n.props?.testID === "missing-remove-w9"), "…and the item is gone from the list");
   await H.tick(1700); m.rerender();
   const q = t.api.calls.filter((c) => c.url === "/resume/ai/quality/r1");
-  ok(q.length >= 1 && q.every((c) => c.headers["X-Resume-Client"] === "coach-v3, coach-v4, coach-sort"), "after a short pause it asks /quality for the cached AI spelling (with the header)", String(q.length));
+  ok(q.length >= 1 && q.every((c) => c.headers["X-Resume-Client"] === "coach-v3, coach-v4, coach-sort, coach-chat-v2"), "after a short pause it asks /quality for the cached AI spelling (with the header)", String(q.length));
 
   console.log("── the cached AI spelling counts in the score; a fixed word drops out at once");
   t = setup({ params: { resumeId: "r1", next: "finish" }, resumes: [READY], flags: { resumeV2: true, resumeCoachV3: true }, answer: { "/resume/ai/quality/": { spelling: [{ word: "Society", suggestion: "society" }, { word: "notthere", suggestion: "x" }] } } });

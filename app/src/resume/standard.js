@@ -78,3 +78,49 @@ export function standardNotice(e, fallbackLang = "en") {
   const cap = line?.rule === "too_many_skills" || e?.response?.data?.suggestion?.action === "replace_weakest";
   return { lang, title: STANDARD_TITLE[lang], text: (cap ? STANDARD_CAP : STANDARD_LINE)[lang], kept: STANDARD_KEPT[lang], line };
 }
+
+// ---------- fix/refused-offline-save: a save made offline that the server later refused (context/ResumeContext.js
+// REFUSED_KEY), shown the next time the student opens that section ----------
+//   refusedNotice(rec, fallback) → the same box: the resume-standard lines for a 422 RESUME_STANDARD, else one line
+//                                  that says the change wasn't saved (any other 4xx / 5xx)
+//   stepsOfRefused(rec)          → the builder steps its fields belong to (1 personal … 11 languages)
+//   changedItem(sent, server)    → the entry of a sent list that the server doesn't have (new, or edited)
+export const REFUSED_LINE = Object.freeze({
+  en: "this change wasn't saved. check it and save again.",
+  roman_ur: "ye change save nahi hua. check karke dobara save karein.",
+  ur: "یہ تبدیلی محفوظ نہیں ہوئی۔ دیکھ کر دوبارہ محفوظ کریں۔",
+  sd: "هي تبديلي محفوظ نه ٿي. ڏسي ٻيهر محفوظ ڪريو.",
+});
+export const STEP_OF_FIELD = Object.freeze({ personalInfo: 1, education: 2, workExperience: 3, projects: 4, certifications: 5, professionalSummary: 6, skills: 7, activities: 8, volunteering: 9, awards: 10, achievements: 10, languages: 11 });
+export const stepsOfRefused = (rec) => [...new Set(Object.keys(rec?.changes || {}).map((k) => STEP_OF_FIELD[k]).filter(Boolean))];
+
+/** the stored refusal as the error the live save would have thrown (so the same notice comes out) */
+const asError = (rec) => ({ config: { data: JSON.stringify(rec?.changes || {}) }, response: { status: rec?.status || 0, data: { ...(rec?.data || {}) } } });
+
+export function refusedNotice(rec, fallbackLang = "en") {
+  if (!rec || !rec.changes) return null;
+  const err = asError(rec);
+  if (rec.status === 422 && rec.data?.code === "RESUME_STANDARD") return { ...standardNotice(err, fallbackLang), stored: true };
+  // any other refusal: the student's own text from the draft decides the language, the same box, no rule named
+  const texts = [];
+  const c = rec.changes;
+  if (c.professionalSummary?.summary) texts.push(c.professionalSummary.summary);
+  for (const f of Object.keys(c)) if (Array.isArray(c[f])) for (const e of c[f]) if (e && typeof e === "object") texts.push(...linesOfEntry(f, e));
+  const lang = langOfText(texts.find((t) => langOfText(t, "en") !== "en") || "", fallbackLang); // a line in Roman Urdu / Urdu / Sindhi, else the voice language
+  return { lang, title: STANDARD_TITLE[lang], text: REFUSED_LINE[lang], kept: STANDARD_KEPT[lang], line: null, stored: true };
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const bare = (x) => { if (!x || typeof x !== "object") return x; const { _id, ...rest } = x; return rest; };
+/** the first entry of the sent list the server copy doesn't have: no id yet (new), or its id with other content */
+export function changedItem(sent, server) {
+  const have = Array.isArray(server) ? server : [];
+  for (const x of Array.isArray(sent) ? sent : []) {
+    if (!x || typeof x !== "object") continue;
+    const twin = x._id ? have.find((y) => y && String(y._id) === String(x._id)) : null;
+    if (!twin) { if (!have.some((y) => same(bare(y), bare(x)))) return x; continue; }
+    const keys = Object.keys(bare(x));
+    if (keys.some((k) => !same(x[k], twin[k]))) return x;
+  }
+  return null;
+}

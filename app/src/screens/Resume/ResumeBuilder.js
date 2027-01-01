@@ -77,7 +77,7 @@ import { StepGuide } from './v4/StepGuide';
 import CompactProgress from './coach/CompactProgress'; // coach polish: x% complete, section dots, "n fixes"
 import { useFixRunner } from './coach/ProfessionalCard';
 import { findMatch, mergeInto, properCase, titleOf as entryTitle } from '../../utils/entryMatch';
-import { standardNotice } from '../../resume/standard'; // feat/coach-v2-marker: 422 RESUME_STANDARD → one friendly line
+import { standardNotice, refusedNotice, stepsOfRefused, changedItem } from '../../resume/standard'; // 422 RESUME_STANDARD → one friendly line
 import { loadVoiceLang } from '../../resume/voiceLang';
 import StandardNotice from './steps/StandardNotice';
 export { keyOf, indexOfKey }; // were defined here; tests and other screens import them from the builder
@@ -142,6 +142,8 @@ const ResumeBuilderScreen = () => {
     setCurrentResume,
     loadResume,
     replaceResume,
+    refusedSaves,
+    clearRefused,
   } = useContext(ResumeContext);
   // P3-5: every save goes through here, so the builder can show "saved ✓" (resumeV2); nothing else changes
   const [savedAt, setSavedAt] = useState(0);
@@ -499,6 +501,7 @@ const ResumeBuilderScreen = () => {
   // ---- what is typed in an item form but not added yet: kept on the phone (back / closing the app never loses it) ----
   const draftKey = `resumeBuilderDraft:${resumeId || 'new'}`;
   const draftLoaded = useRef(false);
+  const [draftReady, setDraftReady] = useState(false);
   const draftValues = {
     eduDegree, eduField, eduInstitution, eduGpa, eduSemester, eduStartDate, eduEndDate, eduCurrent,
     workCompany, workPosition, workLocation, workStartDate, workEndDate, workCurrent, workDesc,
@@ -520,10 +523,83 @@ const ResumeBuilderScreen = () => {
         if (live && d && typeof d === 'object') for (const [k, v] of Object.entries(d)) if (draftSetters[k] && v !== '' && v !== false && v != null) draftSetters[k](v);
       } catch { /* no draft */ }
       draftLoaded.current = true;
+      if (live) setDraftReady(true);
     })();
     return () => { live = false; };
   }, [draftKey]);
   const draftSig = JSON.stringify(draftValues);
+
+  // fix/refused-offline-save: a save made offline that the server refused later is kept as a draft (ResumeContext
+  // refusedSaves): its text goes back into each section's form (after the typed-item draft above, so it wins), the
+  // notice shows when the student opens that section, and fixing + saving sends it again (a save clears the draft)
+  const refusedRec = currentResume?._id ? refusedSaves?.[currentResume._id] || null : null;
+  const restoredRef = useRef(null);
+  const [activityRestore, setActivityRestore] = useState({});
+  useEffect(() => {
+    if (!refusedRec || !draftReady || !currentResume?._id || currentResume._pendingSync) return; // the server's copy first
+    const sig = `${currentResume._id}:${refusedRec.at}`;
+    if (restoredRef.current === sig) return;
+    restoredRef.current = sig;
+    const c = refusedRec.changes || {};
+    const server = currentResume || {};
+    const onServer = (field, x) => !!(x && x._id && (server[field] || []).some((y) => y && String(y._id) === String(x._id)));
+    const str = (v) => (v == null ? '' : String(v));
+    if (c.personalInfo && typeof c.personalInfo === 'object') {
+      const i = c.personalInfo;
+      const name = `${str(i.firstName)} ${str(i.lastName)}`.trim();
+      if (name) setPName(name);
+      if (i.title != null) setPTitle(str(i.title));
+      if (i.email != null) setPEmail(str(i.email));
+      if (i.phone != null) setPPhone(str(i.phone));
+      if (i.location != null) setPLocation(str(i.location));
+      if (i.linkedin != null) setPLinkedin(str(i.linkedin));
+      if (i.github != null) setPGithub(str(i.github));
+      if (i.portfolio != null) setPPortfolio(str(i.portfolio));
+      if (lastPersonalRef.current === null) lastPersonalRef.current = '\u0000server'; // unsaved: step 1's sync keeps it
+    }
+    if (typeof c.professionalSummary?.summary === 'string') {
+      setTargetSummary(c.professionalSummary.summary);
+      if (lastSummaryRef.current === null) lastSummaryRef.current = str(server.professionalSummary?.summary); // unsaved: step 6's sync keeps it
+    }
+    const edu = changedItem(c.education, server.education);
+    if (edu) {
+      setEduDegree(str(edu.degree)); setEduField(str(edu.fieldOfStudy)); setEduInstitution(str(edu.institution)); setEduGpa(str(edu.gpa)); setEduSemester(str(edu.currentSemester));
+      setEduStartDate(formatDateForInput(edu.startDate)); setEduEndDate(formatDateForInput(edu.endDate)); setEduCurrent(!!edu.current);
+      setEditingEduIndex(onServer('education', edu) ? keyOf(edu) : null);
+    }
+    const work = changedItem(c.workExperience, server.workExperience);
+    if (work) {
+      setWorkCompany(str(work.company)); setWorkPosition(str(work.position)); setWorkLocation(str(work.location));
+      setWorkStartDate(formatDateForInput(work.startDate)); setWorkEndDate(formatDateForInput(work.endDate)); setWorkCurrent(!!work.current);
+      setWorkDesc([work.description || '', ...(work.achievements || []).map((b) => `• ${b}`)].filter(Boolean).join('\n'));
+      setEditingWorkIndex(onServer('workExperience', work) ? keyOf(work) : null);
+    }
+    const proj = changedItem(c.projects, server.projects);
+    if (proj) {
+      setProjName(str(proj.name)); setProjTech(Array.isArray(proj.technologies) ? proj.technologies.join(', ') : str(proj.technologies));
+      setProjGithub(str(proj.githubUrl)); setProjLive(str(proj.url)); setProjDesc(str(proj.description) || (proj.bullets || []).join('\n'));
+      setEditingProjIndex(onServer('projects', proj) ? keyOf(proj) : null);
+    }
+    const cert = changedItem(c.certifications, server.certifications);
+    if (cert) {
+      setCertName(str(cert.name)); setCertIssuer(str(cert.organization)); setCertIssueDate(str(cert.date)); setCertUrl(str(cert.url)); setCertExpiryDate(str(cert.expiryDate));
+      setEditingCertIndex(onServer('certifications', cert) ? keyOf(cert) : null);
+    }
+    if (Array.isArray(c.skills)) {
+      const have = new Set((server.skills || []).map((x) => str(x?.name).toLowerCase()));
+      const added = c.skills.map((x) => str(x?.name).trim()).filter((n) => n && !have.has(n.toLowerCase()));
+      if (added[0]) setSkillInput(added[0]);
+    }
+    const acts = {};
+    for (const kind of ['activities', 'volunteering']) {
+      const x = changedItem(c[kind], server[kind]);
+      if (x) acts[kind] = { item: x, editing: onServer(kind, x), at: refusedRec.at };
+    }
+    setActivityRestore(acts);
+  }, [refusedRec?.at, currentResume?._id, currentResume?._pendingSync, draftReady]);
+  const storedNotice = refusedRec ? refusedNotice(refusedRec, voiceLangRef.current) : null;
+  const refusedSteps = refusedRec ? stepsOfRefused(refusedRec) : [];
+  const showStored = !refused && !!storedNotice && (refusedSteps.length === 0 || refusedSteps.includes(activeStep));
   useEffect(() => {
     if (!draftLoaded.current) return undefined;
     const tm = setTimeout(() => {
@@ -1170,7 +1246,9 @@ const ResumeBuilderScreen = () => {
             </View>
           )}
 
-          <StandardNotice notice={refused} onClose={() => setRefused(null)} onGoTo={refused && refused.step !== activeStep ? () => goToStep(refused.step) : undefined} />
+          <StandardNotice notice={refused || (showStored ? storedNotice : null)}
+            onClose={() => { if (refused) setRefused(null); else if (currentResume?._id) clearRefused(currentResume._id); }}
+            onGoTo={refused && refused.step !== activeStep ? () => goToStep(refused.step) : undefined} />
 
           {/* Form Switcher — NEW ORDER */}
           {activeStep === 1 && renderStep1()}
@@ -1200,8 +1278,8 @@ const ResumeBuilderScreen = () => {
           {assistOn && activeStep === 7 && <SkillChips resumeId={currentResume?._id} role={roleOf(currentResume)} have={currentResume?.skills || []} onAddMany={(names) => ensureResume().then((r) => r?._id && updateResume(r._id, (latest) => { const list = (latest && latest.skills) || []; const have = new Set(list.map((x) => String(x?.name || '').toLowerCase())); const add = names.filter((n) => !have.has(String(n).toLowerCase())).map((name) => ({ name, level: 'Intermediate' })); return add.length ? { skills: [...list, ...add] } : null; })).catch(() => {})} />}
           {/* P3-3 (resumeV2): coursework under education; the new sections */}
           {v2 && activeStep === 2 && <CourseworkSection resume={currentResume} io={stepIo} />}
-          {activeStep === 8 && <ActivitiesStep kind="activities" renderMove={renderMove} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[8] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
-          {activeStep === 9 && <ActivitiesStep kind="volunteering" renderMove={renderMove} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[9] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
+          {activeStep === 8 && <ActivitiesStep kind="activities" renderMove={renderMove} restore={activityRestore.activities} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[8] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
+          {activeStep === 9 && <ActivitiesStep kind="volunteering" renderMove={renderMove} restore={activityRestore.volunteering} resume={currentResume} io={stepIo} registerAdd={(fn) => { addHandlers.current[9] = fn; }} coach={coachOn ? { programme, speak: speakOn, onTap: coachTap, onTyped: coachTyped } : null} assist={assistOn ? ({ onUse, title }) => <AssistBullets section="activities" title={title} role={roleOf(currentResume)} onUse={onUse} /> : null} />}
           {/* P3b coach, per step */}
           {coachOn && activeStep === 1 && (
             <View>

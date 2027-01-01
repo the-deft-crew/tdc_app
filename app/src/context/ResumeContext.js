@@ -28,6 +28,21 @@ export const ResumeContext = createContext();
 
 // ---- saves made without a connection: kept on the phone, sent when the connection is back ----
 export const PENDING_KEY = 'resumePendingSaves';
+// fix/refused-offline-save: a waiting save the server answered "no" to (422 RESUME_STANDARD, any 4xx or 5xx) is never
+// dropped: it is kept on the phone as a draft { [resumeId]: { changes, status, data: { code, message, errors,
+// suggestion }, at } }; the builder puts the text back in that section's form and shows why (resume/standard.js
+// refusedNotice). It is not sent again by itself (it would be refused again): the student fixes it and saves; a save of
+// that section clears it.
+export const REFUSED_KEY = 'resumeRefusedSaves';
+const refusalOf = (err, changes, old) => {
+  const d = err?.response?.data || {};
+  return {
+    changes: old ? mergeChanges(old.changes, changes) : changes,
+    status: err?.response?.status || 0,
+    data: { code: typeof d.code === 'string' ? d.code : null, message: typeof d.message === 'string' ? d.message : null, errors: Array.isArray(d.errors) ? d.errors : [], suggestion: d.suggestion || null },
+    at: Date.now(),
+  };
+};
 const MERGED = ['personalInfo', 'professionalSummary', 'customStyles', 'targetJob', 'settings'];
 /** b on top of a (objects that the server merges are merged here too) */
 export const mergeChanges = (a, b) => {
@@ -104,6 +119,42 @@ export default function ResumeProvider({ children }) {
     setPendingSync(Object.keys(pendingSavesRef.current).length);
     return pendingSavesRef.current;
   };
+  const refusedRef = useRef({});
+  const [refusedSaves, setRefusedSaves] = useState({});
+  const writeRefused = async (next) => {
+    refusedRef.current = next;
+    setRefusedSaves(next);
+    try { await AsyncStorage.setItem(REFUSED_KEY, JSON.stringify(next)); } catch (e) { console.warn('[resume] refused draft not kept:', e?.message); }
+  };
+  const readRefused = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(REFUSED_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      refusedRef.current = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch { refusedRef.current = {}; }
+    setRefusedSaves(refusedRef.current);
+    return refusedRef.current;
+  };
+  /** keep a refused save as a draft of that resume (never dropped); the screens then show the server's copy (the
+   *  refused part was only on the phone, shown as saved) */
+  const keepRefused = async (id, changes, err) => {
+    const rec = refusalOf(err, changes, refusedRef.current[id]);
+    try {
+      const r = await resumeApi.getResumes(true);
+      const fresh = r?.success && Array.isArray(r.data) ? r.data.find((x) => x && x._id === id) : null;
+      if (fresh) replaceResume(withPending(fresh));
+    } catch (e) { console.warn('[resume] server copy not read after a refused save:', e?.message); }
+    await writeRefused({ ...refusedRef.current, [id]: rec }); // after: the builder compares the draft to the server's copy
+  };
+  /** the draft's fields saved (or dismissed): gone; no fields = the whole draft */
+  const clearRefused = async (id, fields) => {
+    const rec = refusedRef.current[id];
+    if (!rec) return;
+    const rest = fields ? Object.fromEntries(Object.entries(rec.changes || {}).filter(([k]) => !fields.includes(k))) : {};
+    const { [id]: _gone, ...others } = refusedRef.current;
+    await writeRefused(Object.keys(rest).length ? { ...others, [id]: { ...rec, changes: rest } } : others);
+  };
+
   // the server's copy with the changes still waiting on this phone on top
   const withPending = (r) => (r?._id && pendingSavesRef.current[r._id] ? { ...mergeChanges(r, pendingSavesRef.current[r._id]), _pendingSync: true } : r);
 
@@ -126,10 +177,12 @@ export default function ResumeProvider({ children }) {
             sent++;
           } catch (err) {
             if (isOfflineError(err)) break;
-            // the server said no (deleted resume, bad data): don't retry it forever
-            console.warn('[resume] waiting save dropped:', err?.message);
+            // the server said no (resume standard, bad data, deleted resume): not sent again by itself, and never
+            // dropped: kept as a draft the builder shows with the reason
+            console.warn('[resume] waiting save refused, kept as a draft:', err?.response?.status || err?.message);
             const { [id]: _bad, ...rest } = pendingSavesRef.current;
-            await writePending(rest);
+            await writePending(rest); // first: the server copy shown next has nothing of it on top
+            await keepRefused(id, changes, err);
           }
         }
         return sent;
@@ -143,6 +196,7 @@ export default function ResumeProvider({ children }) {
   // back online / back in the app: send what is waiting
   useEffect(() => {
     if (isGuest || !token) return undefined;
+    readRefused();
     readPending().then((p) => { if (Object.keys(p).length) flushPendingSaves(); });
     const subs = [];
     try {
@@ -297,13 +351,22 @@ export default function ResumeProvider({ children }) {
         try {
           const response = await resumeApi.updateResume(resumeId, toSend);
           if (waiting) { const { [resumeId]: _sent, ...rest } = pendingSavesRef.current; await writePending(rest); }
+          if (refusedRef.current[resumeId]) await clearRefused(resumeId, Object.keys(toSend)); // that section is saved now
           if (response?.success && response.data) {
             replaceResume(response.data);
             return response.data;
           }
           return null;
         } catch (err) {
-          if (!isOfflineError(err)) throw err;
+          if (!isOfflineError(err)) {
+            // the waiting part went with this save and was refused too: a draft (it would spoil every later save)
+            if (waiting) {
+              const { [resumeId]: _refused, ...rest } = pendingSavesRef.current;
+              await writePending(rest);
+              await keepRefused(resumeId, waiting, err);
+            }
+            throw err;
+          }
           // no connection: keep it on this phone and show it as saved; it is sent when the connection is back
           await writePending({ ...pendingSavesRef.current, [resumeId]: toSend });
           const local = { ...mergeChanges(latest || { _id: resumeId }, changes), _pendingSync: true, updatedAt: new Date().toISOString() };
@@ -341,6 +404,7 @@ export default function ResumeProvider({ children }) {
       setError(null);
       if (!isGuest) await resumeApi.deleteResume(resumeId);
       setResumes((list) => list.filter((r) => r._id !== resumeId));
+      if (refusedRef.current[resumeId]) await clearRefused(resumeId);
       setCurrentResume((cur) => (cur?._id === resumeId ? (resumesRef.current[0] || null) : cur));
       if (isGuest) await persistGuest(resumesRef.current);
     } catch (err) {
@@ -793,6 +857,7 @@ export default function ResumeProvider({ children }) {
     duplicateResume,
     clearError: () => setError(null),
     flushPendingSaves,
+    clearRefused,
   });
   const value = useMemo(() => ({
     resumes,
@@ -806,8 +871,9 @@ export default function ResumeProvider({ children }) {
     error,
     initialized,
     pendingSync,
+    refusedSaves, // fix/refused-offline-save: { [resumeId]: a refused waiting save, kept as a draft }
     ...methods,
-  }), [resumes, currentResume, creationsUsed, initialized, pending, isPending, uploadProgress, error, pendingSync, methods]);
+  }), [resumes, currentResume, creationsUsed, initialized, pending, isPending, uploadProgress, error, pendingSync, refusedSaves, methods]);
 
   return (
     <ResumeContext.Provider

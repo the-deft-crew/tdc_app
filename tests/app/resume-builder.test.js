@@ -3,7 +3,8 @@
 // delete asks and never hits the wrong item, a failed save never traps the student, nothing is
 // created until something is saved, the 2-resume limit links to the existing resumes, leaving
 // with unsaved changes asks first, saves send only the changed fields; a save the resume standard refused (422
-// RESUME_STANDARD) shows one line in the student's language with the refused line, and nothing typed is lost.
+// RESUME_STANDARD) shows one line in the student's language with the refused line, and nothing typed is lost; a save
+// made offline that the server refuses later is kept as a draft, back in its form with the same box (never dropped).
 //   node tests/app/resume-builder.test.js
 const path = require("path");
 const H = require("./harness");
@@ -41,7 +42,7 @@ global.__DEV__ = false;
       if (server.failPut) throw Object.assign(new Error("timeout of 20000ms exceeded"), { code: "ECONNABORTED", request: {} });
       // feat/coach-v2-marker: the resume standard says no (as axios gives it: the sent body in config.data)
       const no = server.reject && server.reject(changes);
-      if (no) throw Object.assign(new Error("Request failed with status code 422"), { config: { data: JSON.stringify(changes) }, response: { status: 422, data: { success: false, code: "RESUME_STANDARD", message: "part of this change doesn't meet the resume standard", ...no } } });
+      if (no) { const { status = 422, ...d } = no; throw Object.assign(new Error(`Request failed with status code ${status}`), { config: { data: JSON.stringify(changes) }, response: { status, data: { success: false, ...(status === 422 ? { code: "RESUME_STANDARD", message: "part of this change doesn't meet the resume standard" } : {}), ...d } } }); }
       const r = server.list.find((x) => x._id === id);
       for (const [k, v] of Object.entries(clone(changes))) {
         if (["personalInfo", "professionalSummary", "customStyles"].includes(k)) r[k] = { ...(r[k] || {}), ...v };
@@ -347,6 +348,81 @@ global.__DEV__ = false;
   await tap(m, "add skill", 40); m.rerender();
   ok(!notice(m) && alerts.slice(a0).some((a) => a.title === "skill not added" && /can't be changed/.test(a.text)), "a 400: the usual alert, no resume-standard box", JSON.stringify(alerts.slice(a0)));
   resumeApi.updateResume = realUpdate;
+  server.reject = null;
+  m.unmount();
+
+  console.log("── an offline save the server refuses later: kept as a draft, back in its form, the same box");
+  const waitingOf = () => JSON.parse(store.get("resumePendingSaves") || "{}");
+  const refusedOf = () => JSON.parse(store.get("resumeRefusedSaves") || "{}");
+  server.list = [{ _id: "r1", personalInfo: { firstName: "Sana", lastName: "Khan", title: "Dev" }, professionalSummary: { summary: "old summary" }, education: [], workExperience: [{ _id: "w0", company: "Old Co", position: "Helper", description: "Kept the books" }], projects: [], certifications: [], skills: [{ _id: "k1", name: "JS" }], targetJobs: [] }];
+  store.delete("resumeBuilderDraft:r1");
+  m = await open({ resumeId: "r1" });
+  await step(m, 3);
+  await type(m, "e.g. Google", "Shop Co");
+  await type(m, "e.g. Software Engineer", "Sales Intern");
+  const desc = () => H.find(m.tree, (n) => n.type === "TextInput" && /Describe your key responsibilities/.test(n.props.placeholder || ""));
+  desc().props.onChangeText("lol did stuff\nMade a sales report for 40 shops"); await H.tick(2);
+  server.failPut = true;
+  await tap(m, "add experience", 40); m.rerender();
+  ok(waitingOf().r1?.workExperience?.some((w) => w.company === "Shop Co"), "offline: the experience waits on the phone", store.get("resumePendingSaves"));
+  m.unmount();
+  server.failPut = false;
+  server.reject = (ch) => (ch.workExperience ? { errors: [{ rule: "slang", field: "workExperience", index: 0, entryId: "srv7" }] } : null);
+  store.delete("resumeBuilderDraft:r1"); // only the refused draft can bring the text back
+  m = await open({ resumeId: "r1" }); // back online: the waiting save is sent, and refused (422 RESUME_STANDARD)
+  await H.tick(40); m.rerender();
+  ok(!waitingOf().r1 && refusedOf().r1?.status === 422 && refusedOf().r1.data.code === "RESUME_STANDARD" && refusedOf().r1.changes.workExperience.some((w) => w.company === "Shop Co" && /lol did stuff/.test(w.description)), "refused: not dropped — kept on the phone as a draft (the text, the reason)", store.get("resumeRefusedSaves"));
+  ok(!R().workExperience.some((w) => w.company === "Shop Co"), "…and not on the server");
+  await step(m, 2); m.rerender();
+  ok(!notice(m), "another section (education): no box");
+  await step(m, 3); m.rerender();
+  ok(!!notice(m) && /this won't look professional on a CV/.test(H.textOf(notice(m))) && H.textOf(byTest(m, "standard-line")) === "“lol did stuff”", "opening experience: the same friendly box, the refused line highlighted", H.textOf(notice(m) || {}));
+  ok(input(m, "e.g. Google").props.value === "Shop Co" && input(m, "e.g. Software Engineer").props.value === "Sales Intern" && /lol did stuff/.test(desc().props.value) && !btn(m, "update experience"), "…the student's text is back in the form (a new entry, not an edit of Old Co)");
+  server.reject = null;
+  desc().props.onChangeText("Sold products to 40 shops in Karachi"); await H.tick(2);
+  await tap(m, "add experience", 40); m.rerender();
+  ok(R().workExperience.some((w) => w.company === "Shop Co" && /40 shops/.test(w.description)) && R().workExperience.some((w) => w.company === "Old Co"), "fixed and sent again: saved (Old Co kept)", JSON.stringify(R().workExperience.map((w) => w.company)));
+  ok(!refusedOf().r1 && !notice(m), "…the draft and the box are gone");
+  m.unmount();
+
+  console.log("   any other 4xx: the same box, the 'not saved' line, in the student's language; × closes it, the text stays");
+  m = await open({ resumeId: "r1" });
+  await step(m, 6);
+  const sumBox = () => input(m, "Your professional summary will appear here after generation, or type manually...");
+  server.failPut = true;
+  sumBox().props.onChangeText("mai ne dukaan pe kaam kiya aur bohat seekha"); await H.tick(2);
+  await tap(m, "save target job and summary", 40);
+  ok(waitingOf().r1?.professionalSummary?.summary === "mai ne dukaan pe kaam kiya aur bohat seekha", "offline: the summary waits", store.get("resumePendingSaves"));
+  m.unmount();
+  server.failPut = false;
+  server.reject = (ch) => (ch.professionalSummary ? { status: 400, message: "summary too long" } : null);
+  m = await open({ resumeId: "r1" });
+  await H.tick(40);
+  ok(!waitingOf().r1 && refusedOf().r1?.status === 400 && refusedOf().r1.changes.professionalSummary.summary === "mai ne dukaan pe kaam kiya aur bohat seekha", "a 400: kept as a draft too");
+  server.reject = null;
+  await step(m, 6); await H.tick(20); m.rerender();
+  ok(!!notice(m) && /abhi save nahi hua/.test(H.textOf(notice(m))) && /ye change save nahi hua\. check karke dobara save karein\./.test(H.textOf(notice(m))) && !byTest(m, "standard-line"), "summary step: the box in Roman Urdu (the student's own words), 'this change wasn't saved'", H.textOf(notice(m) || {}));
+  ok(sumBox().props.value === "mai ne dukaan pe kaam kiya aur bohat seekha", "…the summary is back in its box");
+  byTest(m, "standard-close").props.onPress(); await H.tick(20); m.rerender();
+  ok(!notice(m) && sumBox().props.value === "mai ne dukaan pe kaam kiya aur bohat seekha", "× closes the box; the text stays to fix");
+  m.unmount();
+
+  console.log("   a waiting save refused while riding along with an online save: a draft, never spoiling later saves");
+  m = await open({ resumeId: "r1" });
+  await step(m, 3);
+  await type(m, "e.g. Google", "Tea Stall"); await type(m, "e.g. Software Engineer", "Owner");
+  desc().props.onChangeText("lol ran it"); await H.tick(2);
+  server.failPut = true;
+  await tap(m, "add experience", 40);
+  server.failPut = false;
+  server.reject = (ch) => (ch.workExperience && ch.workExperience.some((w) => /lol/.test(w.description || "")) ? { errors: [{ rule: "slang", field: "workExperience", index: 0 }] } : null);
+  await step(m, 7);
+  await type(m, "Add a skill, e.g. Excel", "Sales");
+  await tap(m, "add skill", 40); m.rerender();
+  ok(!waitingOf().r1 && refusedOf().r1?.changes?.workExperience?.some((w) => w.company === "Tea Stall"), "the waiting experience became a draft (not left waiting)", store.get("resumeRefusedSaves"));
+  await type(m, "Add a skill, e.g. Excel", "Sales");
+  await tap(m, "add skill", 40); m.rerender();
+  ok(R().skills.some((s) => s.name === "Sales") && !R().workExperience.some((w) => w.company === "Tea Stall"), "the next save goes through on its own (the refused part no longer rides along)", JSON.stringify(R().skills));
   server.reject = null;
   m.unmount();
 

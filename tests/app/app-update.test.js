@@ -2,7 +2,7 @@
 //   update/versionPolicy.js: below minimum → required, below recommended → recommended, else / broken → nothing;
 //     numbers, not text (1.3.10 > 1.3.9)
 //   update/UpdateGate.js: the full screen can't be closed and opens the store; the banner's "later" holds for that
-//     version only; no answer from the server → nothing shown
+//     version only (for 24 h: tests/app/app-update-v2.test.js); no answer from the server → nothing shown
 //   the "app update" push opens the store (pushNotifications → AppUpdate → guest/accountRoutes openTarget), not Home
 //   App.js mounts UpdateGate
 //   node tests/app/app-update.test.js
@@ -44,7 +44,7 @@ const { ok, done } = H.counter();
   let installed = "1.3.4";
   let answer = P;
   global.fetch = async (url) => {
-    if (!/\/api\/app\/version-policy$/.test(url)) throw new Error(`unexpected ${url}`);
+    if (!/\/api\/app\/version-policy(\?platform=(ios|android))?$/.test(url)) throw new Error(`unexpected ${url}`);
     if (answer instanceof Error) throw answer;
     return { ok: true, json: async () => answer };
   };
@@ -76,7 +76,7 @@ const { ok, done } = H.counter();
   ok(storeOpens === 2, "the banner's 'update' opens the store");
   await H.byLabel(m.tree, "later").props.onPress();
   await H.tick(10);
-  ok(!H.byLabel(m.tree, "update available") && store.get(V.dismissKey("1.3.10")) === "1", "'later' hides it and remembers it for 1.3.10");
+  ok(!H.byLabel(m.tree, "update available") && V.laterActive(store.get(V.dismissKey("1.3.10"))), "'later' hides it and remembers it for 1.3.10");
   m.unmount();
   m = await show();
   ok(!H.byLabel(m.tree, "update available"), "…opened again: still hidden for 1.3.10");

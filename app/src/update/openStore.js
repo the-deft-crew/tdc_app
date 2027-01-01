@@ -1,5 +1,6 @@
 // app/src/update/openStore.js
 // Opens this app's page in the Play Store / App Store: the store app first, the web page if that fails.
+// The links are fixed here (versionPolicy.js STORES); the update screen never passes links from the server.
 import { Linking, Platform } from "react-native";
 import { STORES, PLAY_STORE_PACKAGE, APP_STORE_ID } from "./versionPolicy";
 

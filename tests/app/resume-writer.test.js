@@ -2,7 +2,7 @@
 //   cover letter: "write" needs the job title and the company; the body sent; the paragraphs editable; "copy" gives the
 //     greeting (the company typed), the edited paragraphs and the student's name; "save as pdf" prints the letter in the
 //     resume's design (coverLetterHtmlWithFonts) and shares it; nothing written (ai: false) → only "try again"; a 400
-//     shows the server's sentence; 429 → "try again later"
+//     shows the server's sentence; 429 → the friendly "wait a moment" line (feat/coach-limits)
 //   linkedin: headline + about, each with "copy"
 //   the dashboard button only with both flags
 //   node tests/app/resume-writer.test.js
@@ -79,7 +79,7 @@ const button = (m, title) => H.find(m.tree, (n) => n.type === "Button" && n.prop
     ok(!calls.events.includes("resume_writer_letter"), "…and no 'written' event");
     m.unmount();
   }
-  for (const [err, re, label] of [[{ response: { status: 400, data: { message: "add a bit more to your resume first (a project, an activity or your education), then try again." } } }, /add a bit more to your resume/, "a 400: the server's sentence"], [{ response: { status: 429 } }, /a lot of help this hour/, "429: try again later"]]) {
+  for (const [err, re, label] of [[{ response: { status: 400, data: { message: "add a bit more to your resume first (a project, an activity or your education), then try again." } } }, /add a bit more to your resume/, "a 400: the server's sentence"], [{ response: { status: 429, data: { code: "SLOW_DOWN", lang: "sd" } } }, /ٿورو ترسي وري ڪوشش ڪريو/, "429 SLOW_DOWN: the friendly line in Sindhi (feat/coach-limits)"]]) {
     const { m } = setup({ letterError: err });
     input(m, "job title").props.onChangeText("Intern"); input(m, "company").props.onChangeText("Acme"); await H.tick(2);
     await button(m, "write my cover letter").props.onPress(); await H.tick(5);

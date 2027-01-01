@@ -77,7 +77,7 @@ function setup({ params = { resumeId: "r1" }, api = {}, rnExtra = {}, mocks = {}
     const t2 = setup({ api: { getFeedback: async () => { throw { response: { status: 429 } }; } } });
     const m2 = t2.mount(t2.React.createElement(t2.load(path.join(H.SRC, "screens/Resume/ResumeFeedback.js")).default));
     await H.tick(5);
-    ok(/a lot of help this hour/.test(H.textOf(m2.tree)), "too many requests → a plain line");
+    ok(/wait a moment and try again/.test(H.textOf(m2.tree)) && !/hour|today|limit/i.test(H.textOf(m2.tree)), "too many requests → the friendly slow-down line (feat/coach-limits)");
     m2.unmount();
   }
   {

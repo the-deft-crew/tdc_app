@@ -17,10 +17,11 @@ import { pageEstimate } from "../../../resume/resumeV2";
 import { funnel } from "../../../analytics/funnel";
 import { saveList } from "../steps/sectionList";
 import SuggestionList from "./SuggestionList";
+import { slowDownText } from "../../../resume/slowDown";
 
 const RULE_NAMES = { order: "newest first", capitals: "capital letters", bullets: "the same line endings", title: "no 'CV' / 'Resume' as a title", address: "home address removed (your city stays)", summary: "'references available' removed", empty: "empty entries removed" };
 const show = (v) => (Array.isArray(v) ? v.join(" · ") : String(v == null ? "" : v)) || "(empty)";
-const errText = (e) => (e?.response?.status === 429 ? "that's a lot of requests. try again in a few minutes." : "the coach couldn't help right now. try again.");
+const errText = (e) => slowDownText(e) || "the coach couldn't help right now. try again.";
 
 // coach polish: a resume with entries is edited with the coach, not built from scratch
 const hasEntries = (r) => !!r && ["education", "workExperience", "projects", "activities", "volunteering"].some((k) => Array.isArray(r[k]) && r[k].length);

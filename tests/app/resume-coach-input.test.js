@@ -246,10 +246,10 @@ async function open() {
   ok(lastT.seconds === "60" && box(m).props.value === "a long answer", "at 60 s: stopped, sent (60 s), the words in the box");
   ok(/stopped at 1 minute/.test(H.textOf(byId(m.tree, "coach-voice-msg"))), "a small note: stopped at 1 minute", H.textOf(byId(m.tree, "coach-voice-msg")));
 
-  console.log("── the daily voice cap and failures");
-  S.transcribe = async () => { const e = new Error("429"); e.response = { status: 429, data: { code: "VOICE_DAILY_LIMIT", message: "you've used today's voice answers. you can still type, and voice is back tomorrow." } }; throw e; };
+  console.log("── the abuse guard and failures (feat/coach-limits: no daily voice cap for students)");
+  S.transcribe = async () => { const e = new Error("429"); e.response = { status: 429, data: { code: "SLOW_DOWN", message: "x", lang: "en" } }; throw e; };
   await press(m, "coach-mic", 20); now += 2000; await press(m, "stop recording", 40);
-  ok(/today's voice answers/.test(H.textOf(byId(m.tree, "coach-voice-msg"))) && box(m).props.value === "a long answer", "429: the server's friendly line; the box untouched");
+  { const t = H.textOf(byId(m.tree, "coach-voice-msg")); ok(/تھوڑا رک کر دوبارہ کوشش کریں/.test(t) && !/today|tomorrow|limit|daily/i.test(t) && box(m).props.value === "a long answer", "429 SLOW_DOWN: the friendly line in the mic's language (Urdu, over the server's en); the box untouched", t); }
   ok(A.deleted.length === 4, "deleted after a failure too", A.deleted.length);
   S.transcribe = async () => { const e = new Error("503"); e.response = { status: 503, data: {} }; throw e; };
   await press(m, "coach-mic", 20); now += 2000; await press(m, "stop recording", 40);

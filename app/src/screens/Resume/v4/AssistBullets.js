@@ -1,7 +1,7 @@
 // app/src/screens/Resume/v4/AssistBullets.js (coach v4, flag resumeCoachV4): "Improve with AI" for experience, projects
 // and activities. The student's rough notes go in; 3 bullet options come back (numbers the student didn't give are
 // [X], never invented); "use this" adds the line, "edit" puts it in the notes to change, "more options" asks for 3 new
-// ones. When the AI is down or the day's limit is used, a friendly line says so: writing by hand always works.
+// ones. When the AI is down or busy, a friendly line says so (a 429: "wait a moment"): writing by hand always works.
 //   <AssistBullets section="experience|projects|activities|volunteering" title role onUse={(line) => …} initialNotes? />
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
@@ -9,10 +9,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { assistBullets } from '../../../resume/strength';
 import { color as T, font as F, MAX_FONT_SCALE as M } from '../../../theme/tokens';
 import EnglishField from "../steps/EnglishField"; // fix/coach-input: Urdu / Sindhi typed here → "resume is in English, tap to translate"
+import { slowDownText } from "../../../resume/slowDown";
 
 export const AI_DOWN = "AI couldn't help right now. You can still write it yourself: start with a verb and say what changed.";
-/** the server's own friendly message (limit, too short, unavailable), else a plain one */
+/** a 429 → the friendly "wait a moment" line; else the server's own message (too short, unavailable), else a plain one */
 export function assistError(e) {
+  const slow = slowDownText(e);
+  if (slow) return slow;
   const m = e?.response?.data?.error?.message || e?.response?.data?.message;
   return typeof m === 'string' && m.trim() ? m : AI_DOWN;
 }

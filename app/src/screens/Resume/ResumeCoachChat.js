@@ -41,6 +41,7 @@ import { useFixRunner } from "./coach/ProfessionalCard";
 import QuickReplies from "./coach/QuickReplies";
 import BulletPreview from "./coach/BulletPreview";
 import CoachFinish from "./coach/CoachFinish";
+import { slowDownText } from "../../resume/slowDown";
 
 // feat/coach-v3-ux: a coach line's example ("e.g. …", "(e.g. …)", "for example: …") shows apart, in grey
 export function splitHint(text) {
@@ -148,7 +149,7 @@ export default function ResumeCoachChat() {
       return true;
     } catch (e) {
       // fix/coach-input: the resume is always English; the server couldn't translate the answer (AI down)
-      setErr(e?.response?.data?.code === "NOT_ENGLISH" ? "please write this part in English or try again." : e?.response?.status === 429 ? "too many answers at once. wait a few minutes and carry on." : "i couldn't save that. check your connection and send it again.");
+      setErr(e?.response?.data?.code === "NOT_ENGLISH" ? "please write this part in English or try again." : slowDownText(e) || "i couldn't save that. check your connection and send it again.");
       return false;
     } finally { request.current = false; setBusy(false); }
   };
